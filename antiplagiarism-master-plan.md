@@ -264,23 +264,23 @@ docs/
 - [x] Инициализировать структуру в существующем репозитории и определить branch/PR strategy, не перезаписывая его историю.
 - [x] Создать pnpm workspace для TypeScript-приложений.
 - [x] Создать Go module для analyzer.
-- [ ] Создать каркасы React, NestJS API, NestJS orchestrator и Go gRPC service.
+- [x] Создать каркасы React, NestJS API, NestJS orchestrator и Go gRPC service.
 - [x] Проверить официальные stable/LTS releases и создать `docs/technology-versions.md` с выбранными и проверенными версиями.
 - [x] Настроить TypeScript strict mode и общий ESLint flat config.
 - [x] Для frontend включить TypeScript, React Hooks и React Refresh lint rules.
 - [x] Для NestJS включить TypeScript/Node rules и одинаковые правила для API и orchestrator.
 - [x] Настроить общий Prettier config, `.prettierignore` и совместимость через `eslint-config-prettier`.
 - [x] Добавить scripts `lint`, `lint:fix`, `format`, `format:check`, `typecheck` и запускать CI с нулём допустимых warnings.
-- [ ] Настроить Go format, vet, lint и race-aware tests.
+- [x] Настроить Go format, vet, lint и race-aware tests.
 - [x] Добавить `.editorconfig`, `.gitattributes`, `.gitignore`, `.dockerignore`, `.env.example`.
 - [x] Подготовить английский `README.md`: problem, features, architecture, supported languages, eight algorithms, quick start, configuration, development, testing и limitations.
 - [x] Добавить `LICENSE` и привести GitHub About description/topics в соответствие README.
 - [x] Добавить общие команды `dev`, `build`, `lint`, `typecheck`, `test` и `compose`.
-- [ ] Поднять минимальный CI: lint, types, unit tests, build, container build.
-- [ ] Добавить проверку отсутствия секретов и уязвимых зависимостей.
+- [x] Поднять минимальный CI: lint, types, unit tests, build, container build.
+- [x] Добавить проверку отсутствия секретов и уязвимых зависимостей.
 - [x] Зафиксировать версии Node, package manager, Go, PostgreSQL, Redis и MinIO.
 - [x] Настроить Dependabot или аналогичный контролируемый dependency update workflow без автоматических major upgrades.
-- [ ] Провести отдельный spike по Go bindings Tree-sitter и воспроизводимой Docker-сборке.
+- [x] Провести отдельный spike по Go bindings Tree-sitter и воспроизводимой Docker-сборке.
 
 ### Acceptance check
 
