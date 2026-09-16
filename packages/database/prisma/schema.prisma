@@ -1,0 +1,252 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
+  engineType      = "client"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CourseRole {
+  OWNER
+  INSTRUCTOR
+  REVIEWER
+}
+
+enum ProgrammingLanguage {
+  JAVASCRIPT
+  TYPESCRIPT
+  PYTHON
+  JAVA
+  GO
+}
+
+enum UploadStatus {
+  CREATED
+  UPLOADING
+  VERIFYING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum AnalysisStatus {
+  QUEUED
+  RUNNING
+  PARTIALLY_COMPLETED
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  RETRYING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+enum ReportFormat {
+  PDF
+  HTML
+  CSV
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique
+  displayName  String
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  courses      CourseMember[]
+  ownedCourses Course[]       @relation("CourseOwner")
+}
+
+model Course {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  ownerId     String         @db.Uuid
+  owner       User           @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members     CourseMember[]
+  assignments Assignment[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([ownerId])
+}
+
+model CourseMember {
+  courseId String     @db.Uuid
+  userId   String     @db.Uuid
+  role     CourseRole
+  course   Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime   @default(now())
+
+  @@id([courseId, userId])
+  @@index([userId])
+}
+
+model Assignment {
+  id               String              @id @default(uuid()) @db.Uuid
+  courseId         String              @db.Uuid
+  name             String
+  language         ProgrammingLanguage
+  rawRetentionDays Int                 @default(7)
+  course           Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  uploadSessions   UploadSession[]
+  submissions      Submission[]
+  analysisRuns     AnalysisRun[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([courseId, createdAt])
+}
+
+model UploadSession {
+  id             String       @id @default(uuid()) @db.Uuid
+  assignmentId   String       @db.Uuid
+  status         UploadStatus @default(CREATED)
+  originalName   String
+  archiveObjectKey String?
+  archiveChecksum String?
+  expectedBytes  BigInt
+  uploadedBytes  BigInt       @default(0)
+  expiresAt      DateTime
+  assignment     Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([assignmentId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model Submission {
+  id            String       @id @default(uuid()) @db.Uuid
+  assignmentId  String       @db.Uuid
+  externalKey   String
+  studentName   String
+  sourceBundleKey String?
+  sourceChecksum String?
+  assignment    Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  files         SourceFile[]
+  leftResults   ComparisonResult[] @relation("LeftSubmission")
+  rightResults  ComparisonResult[] @relation("RightSubmission")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([assignmentId, externalKey])
+  @@index([assignmentId])
+}
+
+model SourceFile {
+  id           String     @id @default(uuid()) @db.Uuid
+  submissionId String     @db.Uuid
+  relativePath String
+  objectKey    String
+  checksum     String
+  sizeBytes    BigInt
+  included     Boolean    @default(true)
+  excludeReason String?
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([submissionId, relativePath])
+  @@index([submissionId, included])
+}
+
+model AnalysisRun {
+  id             String         @id @default(uuid()) @db.Uuid
+  assignmentId   String         @db.Uuid
+  status         AnalysisStatus @default(QUEUED)
+  configuration  Json
+  progress       Int            @default(0)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  assignment     Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  jobs           AlgorithmJob[]
+  results        ComparisonResult[]
+  reports        Report[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([assignmentId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AlgorithmJob {
+  id               String    @id @default(uuid()) @db.Uuid
+  analysisRunId    String    @db.Uuid
+  algorithm        String
+  algorithmVersion String
+  status           JobStatus @default(QUEUED)
+  attempt          Int       @default(0)
+  parameters       Json
+  errorCode        String?
+  errorMessage     String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  run              AnalysisRun @relation(fields: [analysisRunId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([analysisRunId, algorithm])
+  @@index([status, createdAt])
+}
+
+model ComparisonResult {
+  id                 String       @id @default(uuid()) @db.Uuid
+  analysisRunId      String       @db.Uuid
+  leftSubmissionId   String       @db.Uuid
+  rightSubmissionId  String       @db.Uuid
+  overallScore       Float
+  algorithmScores    Json
+  reviewLabel        String?
+  reviewComment      String?
+  run                AnalysisRun  @relation(fields: [analysisRunId], references: [id], onDelete: Cascade)
+  leftSubmission     Submission   @relation("LeftSubmission", fields: [leftSubmissionId], references: [id], onDelete: Cascade)
+  rightSubmission    Submission   @relation("RightSubmission", fields: [rightSubmissionId], references: [id], onDelete: Cascade)
+  fragments          MatchedFragment[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([analysisRunId, leftSubmissionId, rightSubmissionId])
+  @@index([analysisRunId, overallScore])
+}
+
+model MatchedFragment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  comparisonResultId String           @db.Uuid
+  algorithm          String
+  leftFilePath       String
+  rightFilePath      String
+  leftStartLine      Int
+  leftEndLine        Int
+  rightStartLine     Int
+  rightEndLine       Int
+  score              Float
+  evidence           Json?
+  comparisonResult   ComparisonResult @relation(fields: [comparisonResultId], references: [id], onDelete: Cascade)
+  createdAt          DateTime         @default(now())
+
+  @@index([comparisonResultId, algorithm])
+}
+
+model Report {
+  id            String       @id @default(uuid()) @db.Uuid
+  analysisRunId String       @db.Uuid
+  format        ReportFormat
+  objectKey     String
+  checksum      String
+  generatedAt   DateTime     @default(now())
+  run           AnalysisRun  @relation(fields: [analysisRunId], references: [id], onDelete: Cascade)
+
+  @@unique([analysisRunId, format])
+}

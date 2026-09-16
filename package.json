@@ -1,0 +1,38 @@
+{
+  "name": "antiplagitarism",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "build": "pnpm db:generate && pnpm -r --if-present build",
+    "dev": "pnpm --parallel --filter @antiplagiarism/web --filter @antiplagiarism/api --filter @antiplagiarism/orchestrator dev",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "typecheck": "pnpm db:generate && pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test && pnpm test:go",
+    "test:go": "cd apps/analyzer-go && GOCACHE=/tmp/antiplagitarism-go-build go test ./...",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @antiplagiarism/database generate",
+    "db:validate": "pnpm --filter @antiplagiarism/database validate",
+    "db:migrate": "pnpm --filter @antiplagiarism/database migrate:dev",
+    "infra:up": "docker compose up -d postgres redis minio minio-init",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.3",
+    "eslint": "10.10.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.7",
+    "globals": "17.12.0",
+    "prettier": "3.9.7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.70.0"
+  }
+}

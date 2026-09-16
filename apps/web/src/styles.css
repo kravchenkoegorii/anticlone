@@ -1,0 +1,176 @@
+:root {
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #172033;
+  background: #eef1f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+.shell {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 40px 0 80px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid #cad0da;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  margin-top: 4px;
+  font-size: 24px;
+}
+
+h2 {
+  max-width: 620px;
+  font-size: clamp(32px, 5vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.eyebrow,
+.step {
+  color: #526078;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.status {
+  padding: 7px 10px;
+  border: 1px solid #9ea8b8;
+  border-radius: 999px;
+  color: #3f4c61;
+  font-size: 13px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+  gap: 72px;
+  padding-top: 72px;
+}
+
+.step {
+  margin-bottom: 16px;
+  color: #2858bd;
+}
+
+.description {
+  max-width: 600px;
+  margin-top: 24px;
+  color: #526078;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.analysis-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid #cad0da;
+  background: #f8f9fb;
+}
+
+.analysis-form label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #aeb7c5;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.hint {
+  color: #69758a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 28px 18px;
+  border: 1px dashed #7d8ba1;
+  background: #fff;
+  cursor: pointer;
+}
+
+.dropzone span {
+  color: #69758a;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+button {
+  margin-top: 8px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #2858bd;
+  color: #fff;
+  font-weight: 700;
+}
+
+button:disabled {
+  background: #aeb7c5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 800px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-top: 48px;
+  }
+}
