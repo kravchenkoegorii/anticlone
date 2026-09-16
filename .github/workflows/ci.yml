@@ -17,15 +17,15 @@ jobs:
       DATABASE_URL: postgresql://antiplagiarism:antiplagiarism@localhost:5432/antiplagiarism
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 12.4.2
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24.16.0
           cache: pnpm
@@ -35,6 +35,9 @@ jobs:
 
       - name: Validate Prisma schema
         run: pnpm db:validate
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
 
       - name: Check formatting
         run: pnpm format:check
@@ -62,12 +65,13 @@ jobs:
         working-directory: apps/analyzer-go
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.27.1'
+          cache: false
 
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
