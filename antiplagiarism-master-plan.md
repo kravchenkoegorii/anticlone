@@ -1,9 +1,9 @@
 # Мастер-план магистерского проекта: система обнаружения структурного сходства исходного кода
 
-> Версия: 1.6
+> Версия: 1.7
 > Дата: 16 сентября 2026
 > Статус: `IN_PROGRESS`
-> Реализация: начата после явного утверждения плана; Gate 0 завершён, выполняется этап 1.
+> Реализация: начата после явного утверждения плана; Gate 0 и этап 1 завершены, выполняется этап 2.
 
 ## 1. Назначение документа
 
@@ -298,19 +298,19 @@ docs/
 
 ### Задачи
 
-- [ ] Описать REST API и единый формат ошибок.
-- [ ] Создать `proto/analysis/v1` и настроить генерацию TypeScript/Go кода.
-- [ ] Зафиксировать `RunAnalysis(AnalysisRequest) returns (stream AnalysisEvent)`.
-- [ ] Добавить unary RPC для cancellation и health/readiness.
-- [ ] Определить versioning и backward-compatibility policy protobuf.
-- [ ] Определить SSE event schema, event ID, heartbeat, snapshot и reconnect semantics.
-- [ ] Спроектировать state machines для upload, ingestion, analysis run и jobs.
-- [ ] Определить idempotency keys для create/complete/retry/cancel операций.
-- [ ] Спроектировать database schema и индексы.
-- [ ] Создать общий `packages/database` с Prisma schema, generated client и migration/seed commands для NestJS API и orchestrator.
-- [ ] Оформить NestJS `PrismaModule`/`PrismaService`, transaction boundaries и mapping Prisma records в domain models.
-- [ ] Не давать Go analyzer прямой доступ к PostgreSQL: durable state сохраняет NestJS через Prisma.
-- [ ] Зафиксировать object storage key layout без email и других PII в ключах.
+- [x] Описать REST API и единый формат ошибок.
+- [x] Создать `proto/antiplagiarism/analysis/v1` и настроить генерацию TypeScript/Go кода.
+- [x] Зафиксировать `RunAnalysis(AnalysisRequest) returns (stream AnalysisEvent)`.
+- [x] Добавить unary RPC для cancellation и standard gRPC health/readiness.
+- [x] Определить versioning и backward-compatibility policy protobuf.
+- [x] Определить SSE event schema, event ID, heartbeat, snapshot и reconnect semantics.
+- [x] Спроектировать state machines для upload, ingestion, analysis run и jobs.
+- [x] Определить idempotency keys для create/complete/retry/cancel операций.
+- [x] Спроектировать database schema и индексы.
+- [x] Создать общий `packages/database` с Prisma schema, generated client и migration/seed commands для NestJS API и orchestrator.
+- [x] Оформить NestJS `PrismaModule`/`PrismaService`, transaction boundaries и mapping Prisma records в domain models.
+- [x] Не давать Go analyzer прямой доступ к PostgreSQL: durable state сохраняет NestJS через Prisma.
+- [x] Зафиксировать object storage key layout без email и других PII в ключах.
 
 ### Основные сущности
 

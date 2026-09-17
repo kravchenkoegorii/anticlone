@@ -55,7 +55,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.config.{js,mjs,ts}', 'eslint.config.mjs'],
+    files: ['**/*.config.{js,mjs,ts}', 'eslint.config.mjs', 'packages/database/prisma/seed.mjs'],
     languageOptions: {
       globals: globals.node,
     },

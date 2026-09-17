@@ -2,5 +2,6 @@ node_modules
 dist
 coverage
 packages/database/src/generated
+packages/contracts/src/generated
 pnpm-lock.yaml
 antiplagiarism-*.md

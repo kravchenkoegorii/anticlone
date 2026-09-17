@@ -10,6 +10,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/orchestrator/package.json apps/orchestrator/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
 
 RUN pnpm install --frozen-lockfile --filter @antiplagiarism/api...
@@ -17,7 +18,10 @@ RUN pnpm install --frozen-lockfile --filter @antiplagiarism/api...
 FROM dependencies AS build
 
 COPY apps/api apps/api
-RUN pnpm --filter @antiplagiarism/api build
+COPY packages/database packages/database
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
+    pnpm --filter @antiplagiarism/database build && \
+    pnpm --filter @antiplagiarism/api build
 
 FROM node:24.16.0-alpine AS runtime
 
@@ -31,6 +35,9 @@ COPY --from=build /workspace/node_modules ./node_modules
 COPY --from=build /workspace/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /workspace/apps/api/package.json ./apps/api/package.json
 COPY --from=build /workspace/apps/api/dist ./apps/api/dist
+COPY --from=build /workspace/packages/database/node_modules ./packages/database/node_modules
+COPY --from=build /workspace/packages/database/package.json ./packages/database/package.json
+COPY --from=build /workspace/packages/database/dist ./packages/database/dist
 
 USER application
 EXPOSE 3000

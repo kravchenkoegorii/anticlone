@@ -3,10 +3,12 @@ packages:
   - packages/*
 
 allowBuilds:
+  '@bufbuild/buf': true
   '@prisma/engines': true
   esbuild: true
   msgpackr-extract: true
   prisma: true
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - '@tanstack/query-core@5.103.1'

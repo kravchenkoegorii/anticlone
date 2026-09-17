@@ -10,14 +10,21 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/orchestrator/package.json apps/orchestrator/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
+COPY packages/domain/package.json packages/domain/package.json
 
 RUN pnpm install --frozen-lockfile --filter @antiplagiarism/orchestrator...
 
 FROM dependencies AS build
 
 COPY apps/orchestrator apps/orchestrator
-RUN pnpm --filter @antiplagiarism/orchestrator build
+COPY packages/database packages/database
+COPY packages/domain packages/domain
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
+    pnpm --filter @antiplagiarism/database build && \
+    pnpm --filter @antiplagiarism/domain build && \
+    pnpm --filter @antiplagiarism/orchestrator build
 
 FROM node:24.16.0-alpine AS runtime
 
@@ -31,6 +38,11 @@ COPY --from=build /workspace/node_modules ./node_modules
 COPY --from=build /workspace/apps/orchestrator/node_modules ./apps/orchestrator/node_modules
 COPY --from=build /workspace/apps/orchestrator/package.json ./apps/orchestrator/package.json
 COPY --from=build /workspace/apps/orchestrator/dist ./apps/orchestrator/dist
+COPY --from=build /workspace/packages/database/node_modules ./packages/database/node_modules
+COPY --from=build /workspace/packages/database/package.json ./packages/database/package.json
+COPY --from=build /workspace/packages/database/dist ./packages/database/dist
+COPY --from=build /workspace/packages/domain/package.json ./packages/domain/package.json
+COPY --from=build /workspace/packages/domain/dist ./packages/domain/dist
 
 USER application
 EXPOSE 3001

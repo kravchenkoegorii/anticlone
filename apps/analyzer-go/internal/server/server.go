@@ -6,6 +6,8 @@ import (
 	"net"
 	"time"
 
+	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
+	analysisservice "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -15,6 +17,7 @@ const AnalysisServiceName = "antiplagiarism.analysis.v1.AnalysisService"
 
 func New() (*grpc.Server, *health.Server) {
 	grpcServer := grpc.NewServer()
+	analysisv1.RegisterAnalysisServiceServer(grpcServer, analysisservice.NewAnalysis())
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus(AnalysisServiceName, healthpb.HealthCheckResponse_SERVING)

@@ -13,6 +13,20 @@ jobs:
   node:
     name: Node workspace
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.2-alpine
+        env:
+          POSTGRES_DB: antiplagiarism
+          POSTGRES_USER: antiplagiarism
+          POSTGRES_PASSWORD: antiplagiarism
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antiplagiarism -d antiplagiarism"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
       DATABASE_URL: postgresql://antiplagiarism:antiplagiarism@localhost:5432/antiplagiarism
     steps:
@@ -30,14 +44,32 @@ jobs:
           node-version: 24.16.0
           cache: pnpm
 
+      - name: Set up Go for protobuf generation
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.1'
+          cache-dependency-path: apps/analyzer-go/go.sum
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Validate protobuf contracts
+        run: pnpm contracts:lint
+
+      - name: Generate protobuf contracts
+        run: pnpm contracts:generate
+
+      - name: Verify generated contracts are current
+        run: git diff --exit-code -- apps/analyzer-go/gen packages/contracts/src/generated
 
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level high
 
       - name: Validate Prisma schema
         run: pnpm db:validate
+
+      - name: Apply migrations to a clean database
+        run: pnpm db:migrate:deploy
 
       - name: Generate Prisma client
         run: pnpm db:generate
