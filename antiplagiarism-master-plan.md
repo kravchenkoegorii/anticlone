@@ -1,9 +1,9 @@
 # Мастер-план магистерского проекта: система обнаружения структурного сходства исходного кода
 
-> Версия: 1.7
-> Дата: 16 сентября 2026
+> Версия: 1.8
+> Дата: 17 сентября 2026
 > Статус: `IN_PROGRESS`
-> Реализация: начата после явного утверждения плана; Gate 0 и этап 1 завершены, выполняется этап 2.
+> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–3 завершены, выполняется этап 4.
 
 ## 1. Назначение документа
 
@@ -346,16 +346,16 @@ docs/
 
 ### Задачи
 
-- [ ] Настроить Docker Compose для web, API, orchestrator, analyzer, PostgreSQL, Redis и MinIO.
-- [ ] Добавить `minio-init` и buckets `raw-uploads`, `source-bundles`, `analysis-artifacts`, `reports`.
-- [ ] Настроить MinIO CORS для presigned browser upload.
-- [ ] Добавить named volumes и documented reset procedure.
-- [ ] Настроить migrations при старте контролируемым отдельным шагом.
-- [ ] Добавить startup, liveness и readiness checks.
-- [ ] Ограничить CPU/RAM analyzer в dev profile для раннего выявления проблем.
-- [ ] Реализовать конфигурационный слой S3-compatible storage.
-- [ ] Добавить structured logging с request/run/job IDs.
-- [ ] Добавить development override с hot reload.
+- [x] Настроить Docker Compose для web, API, orchestrator, analyzer, PostgreSQL, Redis и MinIO.
+- [x] Добавить `minio-init` и buckets `raw-uploads`, `source-bundles`, `analysis-artifacts`, `reports`.
+- [x] Настроить MinIO CORS для presigned browser upload.
+- [x] Добавить named volumes и documented reset procedure.
+- [x] Настроить migrations при старте контролируемым отдельным шагом.
+- [x] Добавить startup, liveness и readiness checks.
+- [x] Ограничить CPU/RAM analyzer в dev profile для раннего выявления проблем.
+- [x] Реализовать конфигурационный слой S3-compatible storage.
+- [x] Добавить structured logging с request/run/job IDs.
+- [x] Добавить development override с hot reload.
 
 ### Acceptance check
 

@@ -15,6 +15,8 @@ import (
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "analyzer"))
+
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		runHealthCheck()
 		return

@@ -25,7 +25,11 @@
     "db:migrate:deploy": "pnpm --filter @antiplagiarism/database migrate:deploy",
     "db:seed": "pnpm --filter @antiplagiarism/database seed",
     "infra:up": "docker compose up -d postgres redis minio minio-init",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "compose:up": "docker compose up --build",
+    "compose:down": "docker compose down",
+    "compose:dev": "docker compose -f compose.yaml -f compose.dev.yaml up --build",
+    "compose:watch": "docker compose -f compose.yaml -f compose.dev.yaml watch"
   },
   "devDependencies": {
     "@bufbuild/buf": "1.73.0",

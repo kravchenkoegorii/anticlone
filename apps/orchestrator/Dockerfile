@@ -14,7 +14,19 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/domain/package.json packages/domain/package.json
 
-RUN pnpm install --frozen-lockfile --filter @antiplagiarism/orchestrator...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter @antiplagiarism/orchestrator...
+
+FROM dependencies AS development
+
+COPY apps/orchestrator apps/orchestrator
+COPY packages/database packages/database
+COPY packages/domain packages/domain
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
+    pnpm --filter @antiplagiarism/database build && \
+    pnpm --filter @antiplagiarism/domain build
+
+CMD ["pnpm", "--filter", "@antiplagiarism/orchestrator", "dev"]
 
 FROM dependencies AS build
 

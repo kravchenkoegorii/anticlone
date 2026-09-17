@@ -1,0 +1,48 @@
+# Local development and infrastructure
+
+## Production-like Compose stack
+
+Copy `.env.example` to `.env`, then start the complete stack:
+
+```bash
+pnpm compose:up
+```
+
+The one-shot `migrate` service applies committed Prisma migrations before the API and
+orchestrator start. The `minio-init` service idempotently creates `raw-uploads`,
+`source-bundles`, `analysis-artifacts`, and `reports`, then applies browser CORS only to
+the configured local UI origin. CORS is configured at the MinIO API level because this
+server release does not implement the bucket-level S3 CORS operation.
+
+Use the health endpoints to inspect dependencies:
+
+- API liveness: `http://localhost:3000/v1/health/live`
+- API readiness: `http://localhost:3000/v1/health/ready`
+- orchestrator liveness: `http://localhost:3001/health/live`
+- orchestrator readiness: `http://localhost:3001/health/ready`
+
+## Hot-reload development stack
+
+Start the development override with:
+
+```bash
+pnpm compose:dev
+```
+
+React/Vite and both NestJS processes watch their mounted `src` directories. For automatic
+analyzer rebuilds, run `pnpm compose:watch`; the Go container is intentionally rebuilt
+instead of installing an unpinned file-watcher binary. The development analyzer is limited
+to one CPU and 512 MiB RAM so expensive algorithms fail visibly before deployment.
+
+## Persistent data and reset
+
+PostgreSQL, Redis AOF data, and MinIO objects live in the named volumes `postgres-data`,
+`redis-data`, and `minio-data`. A normal `docker compose down` keeps all three.
+
+To intentionally erase all local application data, first stop the stack and then run:
+
+```bash
+docker compose down --volumes
+```
+
+This reset is destructive and cannot be recovered unless the volumes were backed up.

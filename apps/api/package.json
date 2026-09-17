@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@antiplagiarism/database": "workspace:*",
+    "@aws-sdk/client-s3": "3.1134.0",
     "@nestjs/common": "12.0.3",
     "@nestjs/config": "12.0.0",
     "@nestjs/core": "12.0.3",
@@ -20,7 +21,6 @@
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "joi": "18.2.9",
-    "minio": "8.0.7",
     "redis": "6.2.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"

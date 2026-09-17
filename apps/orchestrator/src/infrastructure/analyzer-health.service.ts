@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { service as healthService } from 'grpc-health-check';
@@ -19,7 +19,7 @@ export class AnalyzerHealthService implements OnModuleDestroy {
   private readonly client: grpc.Client;
   private readonly checkDefinition: grpc.MethodDefinition<HealthCheckRequest, HealthCheckResponse>;
 
-  constructor(config: ConfigService) {
+  constructor(@Inject(ConfigService) config: ConfigService) {
     this.client = new grpc.Client(
       config.getOrThrow<string>('ANALYZER_GRPC_URL'),
       grpc.credentials.createInsecure(),

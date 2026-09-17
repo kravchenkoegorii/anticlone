@@ -4,9 +4,13 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module.js';
+import { requestLoggingMiddleware, StructuredLogger } from './observability/structured-logger.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const logger = new StructuredLogger('api');
+  app.useLogger(logger);
+  app.use(requestLoggingMiddleware(logger));
 
   app.enableShutdownHooks();
   app.enableVersioning({

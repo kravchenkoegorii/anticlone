@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createPrismaClient, type PrismaClient } from '@antiplagiarism/database';
@@ -7,7 +7,7 @@ import { createPrismaClient, type PrismaClient } from '@antiplagiarism/database'
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
   readonly client: PrismaClient;
 
-  constructor(config: ConfigService) {
+  constructor(@Inject(ConfigService) config: ConfigService) {
     this.client = createPrismaClient(config.getOrThrow<string>('DATABASE_URL'));
   }
 

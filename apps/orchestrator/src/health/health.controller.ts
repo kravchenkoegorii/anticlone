@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import {
   HealthCheck,
   HealthCheckService,
@@ -13,11 +13,17 @@ import { RedisService } from '../infrastructure/redis.service.js';
 @Controller('health')
 export class HealthController {
   constructor(
+    @Inject(HealthCheckService)
     private readonly health: HealthCheckService,
+    @Inject(HealthIndicatorService)
     private readonly indicators: HealthIndicatorService,
+    @Inject(MemoryHealthIndicator)
     private readonly memory: MemoryHealthIndicator,
+    @Inject(PrismaService)
     private readonly prisma: PrismaService,
+    @Inject(RedisService)
     private readonly redis: RedisService,
+    @Inject(AnalyzerHealthService)
     private readonly analyzer: AnalyzerHealthService,
   ) {}
 

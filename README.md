@@ -40,10 +40,12 @@ scope.
 ```bash
 cp .env.example .env
 pnpm install
-pnpm infra:up
-pnpm db:generate
-pnpm dev
+pnpm compose:up
 ```
+
+For source-mounted hot reload, use `pnpm compose:dev`. See
+`docs/local-development.md` for health endpoints, automatic Go rebuilds, storage layout,
+and the explicit destructive reset command.
 
 The product UI is English. Project planning notes may use Russian, while the
 future thesis text is planned in Ukrainian.
@@ -53,7 +55,7 @@ future thesis text is planned in Ukrainian.
 - `antiplagiarism-master-plan.md` — implementation and research roadmap
 - `docs/adr/` — architecture decisions
 - `docs/technology-versions.md` — pinned toolchain and dependency rationale
-- `proto/analysis/v1/analysis.proto` — analyzer contract
+- `proto/antiplagiarism/analysis/v1/analysis.proto` — analyzer contract
 
 ## Current limitations
 
