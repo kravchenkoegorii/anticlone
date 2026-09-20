@@ -12,6 +12,9 @@ export const environmentSchema = Joi.object({
   S3_ENDPOINT: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .required(),
+  S3_PUBLIC_ENDPOINT: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required(),
   S3_ACCESS_KEY: Joi.string().min(1).default('antiplagiarism'),
   S3_SECRET_KEY: Joi.string().min(8).default('antiplagiarism-secret'),
   S3_REGION: Joi.string().min(1).default('us-east-1'),
@@ -24,4 +27,9 @@ export const environmentSchema = Joi.object({
   AUTH_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).default(900),
   AUTH_REFRESH_TTL_SECONDS: Joi.number().integer().min(3600).default(2_592_000),
   COOKIE_SECURE: Joi.boolean().default(false),
+  UPLOAD_PART_SIZE_BYTES: Joi.number().integer().min(5_242_880).default(8_388_608),
+  UPLOAD_MAX_ARCHIVE_BYTES: Joi.number().integer().min(1_048_576).default(2_147_483_648),
+  UPLOAD_SESSION_TTL_SECONDS: Joi.number().integer().min(900).default(86_400),
+  UPLOAD_URL_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
+  UPLOAD_MAX_ACTIVE_PER_USER: Joi.number().integer().min(1).max(20).default(5),
 });

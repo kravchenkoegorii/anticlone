@@ -169,6 +169,7 @@ model UploadSession {
   status             UploadStatus        @default(CREATED)
   originalName       String
   archiveObjectKey   String?
+  storageUploadId    String?
   archiveChecksum    String?
   expectedBytes      BigInt
   uploadedBytes      BigInt              @default(0)

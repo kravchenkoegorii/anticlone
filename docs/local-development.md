@@ -11,8 +11,15 @@ pnpm compose:up
 The one-shot `migrate` service applies committed Prisma migrations before the API and
 orchestrator start. The `minio-init` service idempotently creates `raw-uploads`,
 `source-bundles`, `analysis-artifacts`, and `reports`, then applies browser CORS only to
-the configured local UI origin. CORS is configured at the MinIO API level because this
+the configured local UI origins (`localhost` and `127.0.0.1` by default). CORS is configured at the MinIO API level because this
 server release does not implement the bucket-level S3 CORS operation.
+
+Multipart ZIP uploads use 8 MiB parts and three browser workers by default. The API issues
+15-minute scoped URLs, limits an archive to 2 GiB and a user to five active sessions, and
+expires unfinished sessions after 24 hours. Override these defaults with the `UPLOAD_*`
+variables from `.env.example`. Browser state stores only the upload session identifier and
+file metadata; part ETags are recovered from MinIO, then checked with sizes and SHA-256 before
+the API marks an upload complete.
 
 Use the health endpoints to inspect dependencies:
 

@@ -10,6 +10,7 @@ import {
   type ProgrammingLanguage,
   type User,
 } from './api.js';
+import { UploadDialog } from './UploadDialog.js';
 
 const languages: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVASCRIPT', label: 'JavaScript' },
@@ -280,6 +281,7 @@ function CoursePage({ user }: { user: User }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
+  const [uploadAssignment, setUploadAssignment] = useState<Assignment>();
   const course = useQuery({
     queryKey: ['course', courseId],
     queryFn: () => api<Course>(`/courses/${courseId}`),
@@ -409,6 +411,12 @@ function CoursePage({ user }: { user: User }) {
           </form>
         </Modal>
       )}
+      {uploadAssignment !== undefined && (
+        <UploadDialog
+          assignment={uploadAssignment}
+          onClose={() => setUploadAssignment(undefined)}
+        />
+      )}
       <section className="section">
         <div className="section-title">
           <div>
@@ -441,9 +449,7 @@ function CoursePage({ user }: { user: User }) {
                 </div>
                 <div className="assignment-action">
                   <span className="status-pill">Ready for upload</span>
-                  <button disabled title="Upload is delivered in the next stage">
-                    Upload ZIP
-                  </button>
+                  <button onClick={() => setUploadAssignment(assignment)}>Upload ZIP</button>
                 </div>
               </article>
             ))}

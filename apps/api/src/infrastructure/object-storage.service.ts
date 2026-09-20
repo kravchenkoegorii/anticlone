@@ -1,6 +1,26 @@
-import { HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
+import { createHash } from 'node:crypto';
+
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  HeadObjectCommand,
+  ListPartsCommand,
+  S3Client,
+  UploadPartCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
+export interface StoredUploadPart {
+  partNumber: number;
+  etag: string;
+  sizeBytes: number;
+  checksum?: string;
+}
 
 @Injectable()
 export class ObjectStorageService implements OnModuleDestroy {
@@ -11,36 +31,165 @@ export class ObjectStorageService implements OnModuleDestroy {
     reports: string;
   }>;
 
-  private readonly client: S3Client;
+  private readonly internalClient: S3Client;
+  private readonly publicClient: S3Client;
 
   constructor(@Inject(ConfigService) config: ConfigService) {
-    const endpoint = new URL(config.getOrThrow<string>('S3_ENDPOINT'));
-    this.buckets = Object.freeze({
-      rawUploads: config.getOrThrow<string>('S3_RAW_UPLOADS_BUCKET'),
-      sourceBundles: config.getOrThrow<string>('S3_SOURCE_BUNDLES_BUCKET'),
-      analysisArtifacts: config.getOrThrow<string>('S3_ANALYSIS_ARTIFACTS_BUCKET'),
-      reports: config.getOrThrow<string>('S3_REPORTS_BUCKET'),
-    });
-    this.client = new S3Client({
-      endpoint: endpoint.toString(),
+    const clientConfiguration = {
       region: config.getOrThrow<string>('S3_REGION'),
       forcePathStyle: true,
       credentials: {
         accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),
       },
+    };
+    this.buckets = Object.freeze({
+      rawUploads: config.getOrThrow<string>('S3_RAW_UPLOADS_BUCKET'),
+      sourceBundles: config.getOrThrow<string>('S3_SOURCE_BUNDLES_BUCKET'),
+      analysisArtifacts: config.getOrThrow<string>('S3_ANALYSIS_ARTIFACTS_BUCKET'),
+      reports: config.getOrThrow<string>('S3_REPORTS_BUCKET'),
+    });
+    this.internalClient = new S3Client({
+      ...clientConfiguration,
+      endpoint: config.getOrThrow<string>('S3_ENDPOINT'),
+    });
+    this.publicClient = new S3Client({
+      ...clientConfiguration,
+      endpoint: config.getOrThrow<string>('S3_PUBLIC_ENDPOINT'),
     });
   }
 
   onModuleDestroy(): void {
-    this.client.destroy();
+    this.internalClient.destroy();
+    this.publicClient.destroy();
   }
 
   async ping(): Promise<void> {
     await Promise.all(
       Object.values(this.buckets).map((bucket) =>
-        this.client.send(new HeadBucketCommand({ Bucket: bucket })),
+        this.internalClient.send(new HeadBucketCommand({ Bucket: bucket })),
       ),
     );
+  }
+
+  async createMultipartUpload(objectKey: string): Promise<string> {
+    const result = await this.internalClient.send(
+      new CreateMultipartUploadCommand({
+        Bucket: this.buckets.rawUploads,
+        Key: objectKey,
+        ContentType: 'application/zip',
+      }),
+    );
+    if (result.UploadId === undefined)
+      throw new Error('Object storage did not return an upload ID.');
+    return result.UploadId;
+  }
+
+  presignUploadPart(
+    objectKey: string,
+    uploadId: string,
+    partNumber: number,
+    checksum: string,
+    expiresIn: number,
+  ): Promise<string> {
+    return getSignedUrl(
+      this.publicClient,
+      new UploadPartCommand({
+        Bucket: this.buckets.rawUploads,
+        Key: objectKey,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+        ChecksumSHA256: checksum,
+      }),
+      { expiresIn },
+    );
+  }
+
+  async listUploadParts(objectKey: string, uploadId: string): Promise<StoredUploadPart[]> {
+    const parts: StoredUploadPart[] = [];
+    let marker: string | undefined;
+    do {
+      const page = await this.internalClient.send(
+        new ListPartsCommand({
+          Bucket: this.buckets.rawUploads,
+          Key: objectKey,
+          UploadId: uploadId,
+          ...(marker === undefined ? {} : { PartNumberMarker: marker }),
+        }),
+      );
+      for (const part of page.Parts ?? []) {
+        if (part.PartNumber === undefined || part.ETag === undefined || part.Size === undefined)
+          continue;
+        parts.push({
+          partNumber: part.PartNumber,
+          etag: part.ETag,
+          sizeBytes: part.Size,
+          ...(part.ChecksumSHA256 === undefined ? {} : { checksum: part.ChecksumSHA256 }),
+        });
+      }
+      marker = page.IsTruncated ? page.NextPartNumberMarker : undefined;
+    } while (marker !== undefined);
+    return parts.sort((left, right) => left.partNumber - right.partNumber);
+  }
+
+  async completeMultipartUpload(
+    objectKey: string,
+    uploadId: string,
+    parts: StoredUploadPart[],
+  ): Promise<void> {
+    await this.internalClient.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: this.buckets.rawUploads,
+        Key: objectKey,
+        UploadId: uploadId,
+        MultipartUpload: {
+          Parts: parts.map((part) => ({ ETag: part.etag, PartNumber: part.partNumber })),
+        },
+      }),
+    );
+  }
+
+  async abortMultipartUpload(objectKey: string, uploadId: string): Promise<void> {
+    await this.internalClient.send(
+      new AbortMultipartUploadCommand({
+        Bucket: this.buckets.rawUploads,
+        Key: objectKey,
+        UploadId: uploadId,
+      }),
+    );
+  }
+
+  async objectSize(objectKey: string): Promise<number | undefined> {
+    try {
+      const result = await this.internalClient.send(
+        new HeadObjectCommand({ Bucket: this.buckets.rawUploads, Key: objectKey }),
+      );
+      return result.ContentLength;
+    } catch (error) {
+      if (this.errorName(error) === 'NotFound' || this.errorName(error) === 'NoSuchKey') {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  async sha256(objectKey: string): Promise<string> {
+    const result = await this.internalClient.send(
+      new GetObjectCommand({ Bucket: this.buckets.rawUploads, Key: objectKey }),
+    );
+    if (result.Body === undefined) throw new Error('Object storage returned an empty body.');
+    const digest = createHash('sha256');
+    for await (const chunk of result.Body as AsyncIterable<Uint8Array>) digest.update(chunk);
+    return digest.digest('hex');
+  }
+
+  isMissingUpload(error: unknown): boolean {
+    return this.errorName(error) === 'NoSuchUpload';
+  }
+
+  private errorName(error: unknown): string | undefined {
+    return typeof error === 'object' && error !== null && 'name' in error
+      ? String(error.name)
+      : undefined;
   }
 }
