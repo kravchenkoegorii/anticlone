@@ -19,4 +19,9 @@ export const environmentSchema = Joi.object({
   S3_SOURCE_BUNDLES_BUCKET: Joi.string().min(3).default('source-bundles'),
   S3_ANALYSIS_ARTIFACTS_BUCKET: Joi.string().min(3).default('analysis-artifacts'),
   S3_REPORTS_BUCKET: Joi.string().min(3).default('reports'),
+  AUTH_ACCESS_SECRET: Joi.string().min(32).required(),
+  AUTH_REFRESH_PEPPER: Joi.string().min(32).required(),
+  AUTH_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).default(900),
+  AUTH_REFRESH_TTL_SECONDS: Joi.number().integer().min(3600).default(2_592_000),
+  COOKIE_SECURE: Joi.boolean().default(false),
 });

@@ -1,0 +1,82 @@
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export interface Course {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { assignments: number; members: number };
+  assignments?: Assignment[];
+}
+
+export type ProgrammingLanguage = 'JAVASCRIPT' | 'TYPESCRIPT' | 'PYTHON' | 'JAVA' | 'GO';
+
+export interface Assignment {
+  id: string;
+  courseId: string;
+  name: string;
+  language: ProgrammingLanguage;
+  rawRetentionDays: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+function csrfCookie(): string | undefined {
+  return document.cookie
+    .split('; ')
+    .find((entry) => entry.startsWith('csrf_token='))
+    ?.slice('csrf_token='.length);
+}
+
+async function csrfToken(): Promise<string> {
+  const current = csrfCookie();
+  if (current !== undefined) return decodeURIComponent(current);
+  const response = await fetch('/v1/auth/csrf', { credentials: 'same-origin' });
+  const body = (await response.json()) as { csrfToken: string };
+  return body.csrfToken;
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => null)) as {
+    detail?: string;
+    message?: string | string[];
+    title?: string;
+  } | null;
+  const raw =
+    body?.detail ?? body?.message ?? body?.title ?? `Request failed (${String(response.status)})`;
+  return new ApiError(Array.isArray(raw) ? raw.join(' ') : raw, response.status);
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit = {},
+  retryAuthentication = true,
+): Promise<T> {
+  const method = options.method?.toUpperCase() ?? 'GET';
+  const headers = new Headers(options.headers);
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('x-csrf-token', await csrfToken());
+
+  const response = await fetch(`/v1${path}`, { ...options, headers, credentials: 'same-origin' });
+  if (response.status === 401 && retryAuthentication && !path.startsWith('/auth/')) {
+    await api('/auth/refresh', { method: 'POST' }, false);
+    return api<T>(path, options, false);
+  }
+  if (!response.ok) throw await parseError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}

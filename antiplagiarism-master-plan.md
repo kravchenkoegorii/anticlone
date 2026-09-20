@@ -1,9 +1,9 @@
 # Мастер-план магистерского проекта: система обнаружения структурного сходства исходного кода
 
-> Версия: 1.8
-> Дата: 17 сентября 2026
+> Версия: 1.9
+> Дата: 20 сентября 2026
 > Статус: `IN_PROGRESS`
-> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–3 завершены, выполняется этап 4.
+> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–4 завершены, выполняется этап 5.
 
 ## 1. Назначение документа
 
@@ -371,23 +371,23 @@ docs/
 
 ### Задачи backend
 
-- [ ] Реализовать `register`, `login`, `refresh`, `logout`, `me`.
-- [ ] Нормализовать email и обеспечить уникальность на уровне БД.
-- [ ] Хешировать пароль Argon2id с зафиксированными параметрами.
-- [ ] Реализовать короткий access token и rotation/revocation refresh sessions.
-- [ ] Хранить токены в `Secure`, `HttpOnly`, `SameSite` cookies.
-- [ ] Выбрать и реализовать CSRF-защиту для mutating endpoints.
-- [ ] Добавить rate limiting и generic login errors.
-- [ ] Реализовать CRUD courses и assignments.
-- [ ] Реализовать ownership guards на каждом запросе.
-- [ ] Добавить audit events для входа и критических действий.
+- [x] Реализовать `register`, `login`, `refresh`, `logout`, `me`.
+- [x] Нормализовать email и обеспечить уникальность на уровне БД.
+- [x] Хешировать пароль Argon2id с зафиксированными параметрами.
+- [x] Реализовать короткий access token и rotation/revocation refresh sessions.
+- [x] Хранить токены в `Secure`, `HttpOnly`, `SameSite` cookies.
+- [x] Выбрать и реализовать CSRF-защиту для mutating endpoints.
+- [x] Добавить rate limiting и generic login errors.
+- [x] Реализовать CRUD courses и assignments.
+- [x] Реализовать ownership guards на каждом запросе.
+- [x] Добавить audit events для входа и критических действий.
 
 ### Задачи frontend
 
-- [ ] Создать design tokens, typography, темы и app shell.
-- [ ] Реализовать Register/Login и обработку сессии.
-- [ ] Реализовать Overview skeleton, Courses и Assignment workspace.
-- [ ] Добавить loading, empty, validation и forbidden states.
+- [x] Создать design tokens, typography, темы и app shell.
+- [x] Реализовать Register/Login и обработку сессии.
+- [x] Реализовать Overview skeleton, Courses и Assignment workspace.
+- [x] Добавить loading, empty, validation и forbidden states.
 
 ### Acceptance check
 

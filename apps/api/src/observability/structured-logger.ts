@@ -8,6 +8,7 @@ interface HttpRequest {
   method: string;
   originalUrl?: string;
   url: string;
+  requestId?: string;
 }
 
 interface HttpResponse {
@@ -101,6 +102,7 @@ export function requestLoggingMiddleware(logger: StructuredLogger) {
     };
 
     requestContext.run(context, () => {
+      request.requestId = context.requestId;
       response.setHeader('x-request-id', context.requestId);
       response.once('finish', () => {
         logger.log('request.completed', {

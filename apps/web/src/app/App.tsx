@@ -1,50 +1,533 @@
-const supportedLanguages = ['JavaScript', 'TypeScript', 'Python', 'Java', 'Go'] as const;
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, type SyntheticEvent, useState } from 'react';
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 
-export function App() {
+import {
+  api,
+  ApiError,
+  type Assignment,
+  type Course,
+  type ProgrammingLanguage,
+  type User,
+} from './api.js';
+
+const languages: { value: ProgrammingLanguage; label: string }[] = [
+  { value: 'JAVASCRIPT', label: 'JavaScript' },
+  { value: 'TYPESCRIPT', label: 'TypeScript' },
+  { value: 'PYTHON', label: 'Python' },
+  { value: 'JAVA', label: 'Java' },
+  { value: 'GO', label: 'Go' },
+];
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function formString(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
+function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string>();
+  const mutation = useMutation({
+    mutationFn: async (form: FormData) => {
+      const payload = {
+        email: formString(form, 'email'),
+        password: formString(form, 'password'),
+        ...(mode === 'register' ? { displayName: formString(form, 'displayName') } : {}),
+      };
+      return api<{ user: User }>(
+        `/auth/${mode}`,
+        { method: 'POST', body: JSON.stringify(payload) },
+        false,
+      );
+    },
+    onSuccess: ({ user }) => {
+      queryClient.setQueryData(['me'], user);
+      void navigate('/courses');
+    },
+    onError: (cause) => setError(errorMessage(cause)),
+  });
+
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(undefined);
+    mutation.mutate(new FormData(event.currentTarget));
+  }
+
   return (
-    <main className="shell">
-      <header className="topbar">
+    <main className="auth-layout">
+      <section className="auth-intro">
+        <Link className="brand brand-light" to="/">
+          Antiplagitarism
+        </Link>
         <div>
-          <p className="eyebrow">Source-code similarity workspace</p>
-          <h1>Antiplagitarism</h1>
+          <p className="eyebrow light">Source-code similarity workspace</p>
+          <h1>
+            See the evidence.
+            <br />
+            Make the decision.
+          </h1>
+          <p>Compare a whole student group with explainable signals, not a single opaque score.</p>
         </div>
-        <span className="status">Implementation started</span>
-      </header>
-
-      <section className="hero" aria-labelledby="start-title">
-        <div>
-          <p className="step">New analysis</p>
-          <h2 id="start-title">Upload one assignment batch</h2>
-          <p className="description">
-            One ZIP contains one folder per student. Every submission in the batch uses the same
-            programming language.
-          </p>
-        </div>
-
-        <form className="analysis-form">
-          <label htmlFor="language">Programming language</label>
-          <select id="language" name="language" defaultValue="auto">
-            <option value="auto">Detect automatically</option>
-            {supportedLanguages.map((language) => (
-              <option key={language} value={language.toLowerCase()}>
-                {language}
-              </option>
-            ))}
-          </select>
-          <p className="hint">
-            The detected language will be shown for confirmation before analysis.
-          </p>
-
-          <label className="dropzone" htmlFor="archive">
-            <strong>Select a ZIP archive</strong>
-            <span>Upload wiring is added in the next vertical slice.</span>
-          </label>
-          <input id="archive" name="archive" type="file" accept=".zip,application/zip" />
-          <button type="button" disabled>
-            Continue to ingest preview
+        <p className="auth-footnote">
+          Built for academic review · Your data stays in your deployment
+        </p>
+      </section>
+      <section className="auth-panel">
+        <form className="auth-form" onSubmit={submit}>
+          <p className="kicker">{mode === 'login' ? 'Welcome back' : 'Create workspace'}</p>
+          <h2>{mode === 'login' ? 'Sign in to continue' : 'Start reviewing submissions'}</h2>
+          {mode === 'register' && (
+            <Field label="Your name" name="displayName" autoComplete="name" minLength={2} />
+          )}
+          <Field label="Email address" name="email" type="email" autoComplete="email" />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            minLength={12}
+          />
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          <button className="primary-button" disabled={mutation.isPending}>
+            {mutation.isPending ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
+          <p className="switch-auth">
+            {mode === 'login' ? 'New here?' : 'Already have an account?'}{' '}
+            <Link to={mode === 'login' ? '/register' : '/login'}>
+              {mode === 'login' ? 'Create an account' : 'Sign in'}
+            </Link>
+          </p>
         </form>
       </section>
     </main>
+  );
+}
+
+function Field({
+  label,
+  ...props
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  autoComplete?: string;
+  minLength?: number;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input required {...props} />
+    </label>
+  );
+}
+
+function Protected({ children }: { children: (user: User) => ReactNode }) {
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<{ user: User }>('/auth/me', {}, false).then((value) => value.user),
+    retry: false,
+  });
+  if (me.isPending) return <LoadingScreen />;
+  if (me.error instanceof ApiError && me.error.status === 401) {
+    return <Navigate to="/login" replace />;
+  }
+  if (me.isError) {
+    return <State title="Unable to load your workspace" detail={errorMessage(me.error)} />;
+  }
+  return children(me.data);
+}
+
+function Shell({ user, children }: { user: User; children: ReactNode }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const logout = useMutation({
+    mutationFn: () => api<undefined>('/auth/logout', { method: 'POST' }, false),
+    onSettled: () => {
+      queryClient.clear();
+      void navigate('/login');
+    },
+  });
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <Link className="brand" to="/courses">
+          <span className="brand-mark">A</span> Antiplagitarism
+        </Link>
+        <nav>
+          <Link to="/courses">Courses</Link>
+          <span className="user-chip">{user.displayName.slice(0, 1).toUpperCase()}</span>
+          <button className="text-button" onClick={() => logout.mutate()}>
+            Sign out
+          </button>
+        </nav>
+      </header>
+      <main className="workspace">{children}</main>
+    </div>
+  );
+}
+
+function CoursesPage({ user }: { user: User }) {
+  const client = useQueryClient();
+  const [showCreate, setShowCreate] = useState(false);
+  const courses = useQuery({ queryKey: ['courses'], queryFn: () => api<Course[]>('/courses') });
+  const create = useMutation({
+    mutationFn: (form: FormData) =>
+      api<Course>('/courses', {
+        method: 'POST',
+        body: JSON.stringify({ name: form.get('name'), description: form.get('description') }),
+      }),
+    onSuccess: async () => {
+      setShowCreate(false);
+      await client.invalidateQueries({ queryKey: ['courses'] });
+    },
+  });
+  return (
+    <Shell user={user}>
+      <div className="page-heading">
+        <div>
+          <p className="kicker">Workspace</p>
+          <h1>Your courses</h1>
+          <p>Create a course for each class, then add one assignment for every ZIP batch.</p>
+        </div>
+        <button className="primary-button compact" onClick={() => setShowCreate(true)}>
+          New course
+        </button>
+      </div>
+      {showCreate && (
+        <Modal title="Create a course" onClose={() => setShowCreate(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate(new FormData(event.currentTarget));
+            }}
+          >
+            <Field label="Course name" name="name" minLength={2} />
+            <label className="field">
+              <span>
+                Description <small>Optional</small>
+              </span>
+              <textarea name="description" rows={4} />
+            </label>
+            {create.isError && <div className="error">{errorMessage(create.error)}</div>}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setShowCreate(false)}
+              >
+                Cancel
+              </button>
+              <button className="primary-button" disabled={create.isPending}>
+                Create course
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {courses.isPending ? (
+        <CardSkeletons />
+      ) : courses.isError ? (
+        <State title="Courses could not be loaded" detail={errorMessage(courses.error)} />
+      ) : courses.data.length === 0 ? (
+        <State
+          title="No courses yet"
+          detail="Create a course to organize assignments for a class or group."
+          action={
+            <button className="primary-button" onClick={() => setShowCreate(true)}>
+              Create your first course
+            </button>
+          }
+        />
+      ) : (
+        <div className="course-grid">
+          {courses.data.map((course) => (
+            <Link className="course-card" key={course.id} to={`/courses/${course.id}`}>
+              <div className="course-icon">{course.name.slice(0, 2).toUpperCase()}</div>
+              <div>
+                <h2>{course.name}</h2>
+                <p>{course.description ?? 'No description'}</p>
+              </div>
+              <dl>
+                <div>
+                  <dt>Assignments</dt>
+                  <dd>{course._count?.assignments ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Members</dt>
+                  <dd>{course._count?.members ?? 1}</dd>
+                </div>
+              </dl>
+              <span className="card-link">Open course →</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function CoursePage({ user }: { user: User }) {
+  const { courseId = '' } = useParams();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [showCreate, setShowCreate] = useState(false);
+  const course = useQuery({
+    queryKey: ['course', courseId],
+    queryFn: () => api<Course>(`/courses/${courseId}`),
+    retry: false,
+  });
+  const create = useMutation({
+    mutationFn: (form: FormData) =>
+      api<Assignment>(`/courses/${courseId}/assignments`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: form.get('name'),
+          language: form.get('language'),
+          rawRetentionDays: Number(form.get('rawRetentionDays')),
+        }),
+      }),
+    onSuccess: async () => {
+      setShowCreate(false);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['course', courseId] }),
+        client.invalidateQueries({ queryKey: ['courses'] }),
+      ]);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api<undefined>(`/courses/${courseId}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['courses'] });
+      void navigate('/courses');
+    },
+  });
+
+  if (course.isPending)
+    return (
+      <Shell user={user}>
+        <CardSkeletons />
+      </Shell>
+    );
+  if (course.error instanceof ApiError && course.error.status === 404) {
+    return (
+      <Shell user={user}>
+        <State
+          title="Course not found"
+          detail="It may have been removed, or you do not have access."
+          action={
+            <Link className="primary-button button-link" to="/courses">
+              Back to courses
+            </Link>
+          }
+        />
+      </Shell>
+    );
+  }
+  if (course.isError)
+    return (
+      <Shell user={user}>
+        <State title="Course could not be loaded" detail={errorMessage(course.error)} />
+      </Shell>
+    );
+  const assignments = course.data.assignments ?? [];
+  return (
+    <Shell user={user}>
+      <Link className="back-link" to="/courses">
+        ← All courses
+      </Link>
+      <div className="page-heading course-heading">
+        <div>
+          <p className="kicker">Course</p>
+          <h1>{course.data.name}</h1>
+          <p>{course.data.description ?? 'No description provided.'}</p>
+        </div>
+        <div className="heading-actions">
+          <button
+            className="danger-button"
+            onClick={() => {
+              if (window.confirm('Delete this course and all its assignments?')) remove.mutate();
+            }}
+          >
+            Delete course
+          </button>
+          <button className="primary-button compact" onClick={() => setShowCreate(true)}>
+            New assignment
+          </button>
+        </div>
+      </div>
+      {showCreate && (
+        <Modal title="Create an assignment" onClose={() => setShowCreate(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate(new FormData(event.currentTarget));
+            }}
+          >
+            <Field label="Assignment name" name="name" minLength={2} />
+            <label className="field">
+              <span>Programming language</span>
+              <select name="language" defaultValue="TYPESCRIPT">
+                {languages.map((language) => (
+                  <option key={language.value} value={language.value}>
+                    {language.label}
+                  </option>
+                ))}
+              </select>
+              <small>Every student folder in this ZIP is expected to use this language.</small>
+            </label>
+            <label className="field">
+              <span>Keep raw source files</span>
+              <select name="rawRetentionDays" defaultValue="7">
+                <option value="1">1 day</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+              </select>
+            </label>
+            {create.isError && <div className="error">{errorMessage(create.error)}</div>}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setShowCreate(false)}
+              >
+                Cancel
+              </button>
+              <button className="primary-button" disabled={create.isPending}>
+                Create assignment
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      <section className="section">
+        <div className="section-title">
+          <div>
+            <h2>Assignments</h2>
+            <p>One assignment accepts one ZIP with one folder per student.</p>
+          </div>
+          <span>{assignments.length} total</span>
+        </div>
+        {assignments.length === 0 ? (
+          <State
+            title="No assignments yet"
+            detail="Create an assignment, choose its programming language, then upload the class ZIP."
+            action={
+              <button className="primary-button" onClick={() => setShowCreate(true)}>
+                Create assignment
+              </button>
+            }
+          />
+        ) : (
+          <div className="assignment-list">
+            {assignments.map((assignment) => (
+              <article className="assignment-row" key={assignment.id}>
+                <div className="language-badge">
+                  {languages.find((entry) => entry.value === assignment.language)?.label ??
+                    assignment.language}
+                </div>
+                <div>
+                  <h3>{assignment.name}</h3>
+                  <p>Raw files retained for {assignment.rawRetentionDays} days</p>
+                </div>
+                <div className="assignment-action">
+                  <span className="status-pill">Ready for upload</span>
+                  <button disabled title="Upload is delivered in the next stage">
+                    Upload ZIP
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </Shell>
+  );
+}
+
+function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <section
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2>{title}</h2>
+          <button className="close-button" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function State({ title, detail, action }: { title: string; detail: string; action?: ReactNode }) {
+  return (
+    <section className="state">
+      <div className="state-symbol">⌁</div>
+      <h2>{title}</h2>
+      <p>{detail}</p>
+      {action}
+    </section>
+  );
+}
+
+function CardSkeletons() {
+  return (
+    <div className="course-grid" aria-label="Loading">
+      <div className="skeleton" />
+      <div className="skeleton" />
+      <div className="skeleton" />
+    </div>
+  );
+}
+
+function LoadingScreen() {
+  return (
+    <main className="loading-screen">
+      <span className="brand-mark">A</span>
+      <p>Loading workspace…</p>
+    </main>
+  );
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route
+        path="/courses"
+        element={<Protected>{(user) => <CoursesPage user={user} />}</Protected>}
+      />
+      <Route
+        path="/courses/:courseId"
+        element={<Protected>{(user) => <CoursePage user={user} />}</Protected>}
+      />
+      <Route path="*" element={<Navigate to="/courses" replace />} />
+    </Routes>
   );
 }
