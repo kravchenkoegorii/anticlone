@@ -13,7 +13,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { ObjectStorageService, type StoredUploadPart } from '../infrastructure/object-storage.service.js';
+import {
+  ObjectStorageService,
+  type StoredUploadPart,
+} from '../infrastructure/object-storage.service.js';
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import type { CompleteUploadDto, CreateUploadDto, PresignPartsDto } from './upload.dto.js';
 
@@ -47,9 +50,12 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     await this.cleanupExpired();
-    this.cleanupTimer = setInterval(() => {
-      void this.cleanupExpired().catch(() => undefined);
-    }, 15 * 60 * 1_000);
+    this.cleanupTimer = setInterval(
+      () => {
+        void this.cleanupExpired().catch(() => undefined);
+      },
+      15 * 60 * 1_000,
+    );
     this.cleanupTimer.unref();
   }
 
@@ -59,7 +65,9 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
 
   async create(userId: string, assignmentId: string, dto: CreateUploadDto, requestId?: string) {
     if (dto.expectedBytes > this.maxArchiveBytes) {
-      throw new PayloadTooLargeException(`ZIP archives are limited to ${String(this.maxArchiveBytes)} bytes.`);
+      throw new PayloadTooLargeException(
+        `ZIP archives are limited to ${String(this.maxArchiveBytes)} bytes.`,
+      );
     }
     await this.requireAssignmentInstructor(userId, assignmentId);
     await this.cleanupExpired();
@@ -70,7 +78,9 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
       },
     });
     if (activeCount >= this.maxActivePerUser) {
-      throw new ConflictException('Too many active uploads. Complete or cancel an existing upload.');
+      throw new ConflictException(
+        'Too many active uploads. Complete or cancel an existing upload.',
+      );
     }
 
     const id = randomUUID();
@@ -120,7 +130,8 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
     this.requireUploadable(session);
     const partCount = this.expectedPartCount(session.expectedBytes);
     const uniqueParts = new Set(dto.parts.map((part) => part.partNumber));
-    if (uniqueParts.size !== dto.parts.length) throw new BadRequestException('Part numbers must be unique.');
+    if (uniqueParts.size !== dto.parts.length)
+      throw new BadRequestException('Part numbers must be unique.');
     if (dto.parts.some((part) => part.partNumber > partCount)) {
       throw new BadRequestException('A requested part is outside the archive size.');
     }
@@ -150,7 +161,8 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
     requestId?: string,
   ) {
     let session = await this.requireSessionInstructor(userId, uploadSessionId);
-    if (session.status === UploadStatus.COMPLETED) return this.view(session, session.parts.map(this.storedPart));
+    if (session.status === UploadStatus.COMPLETED)
+      return this.view(session, session.parts.map(this.storedPart));
     if (session.status === UploadStatus.CANCELED || session.status === UploadStatus.FAILED) {
       throw new ConflictException('This upload can no longer be completed.');
     }
@@ -164,10 +176,14 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
     if (objectSize === undefined) {
       const verifiedParts = await this.verifyParts(session.expectedBytes, objectKey, session, dto);
       const claimed = await this.prisma.client.uploadSession.updateMany({
-        where: { id: uploadSessionId, status: { in: [UploadStatus.CREATED, UploadStatus.UPLOADING] } },
+        where: {
+          id: uploadSessionId,
+          status: { in: [UploadStatus.CREATED, UploadStatus.UPLOADING] },
+        },
         data: { status: UploadStatus.VERIFYING },
       });
-      if (claimed.count !== 1) throw new ConflictException('Upload completion is already in progress.');
+      if (claimed.count !== 1)
+        throw new ConflictException('Upload completion is already in progress.');
       await this.storage.completeMultipartUpload(
         objectKey,
         this.required(session.storageUploadId, 'storage upload ID'),
@@ -314,7 +330,8 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
     if (session.status !== UploadStatus.CREATED && session.status !== UploadStatus.UPLOADING) {
       throw new ConflictException('This upload does not accept more parts.');
     }
-    if (session.expiresAt <= new Date()) throw new ConflictException('The upload session has expired.');
+    if (session.expiresAt <= new Date())
+      throw new ConflictException('The upload session has expired.');
   }
 
   private requireAssignmentInstructor(userId: string, assignmentId: string) {
@@ -351,7 +368,9 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
   }
 
   private expectedPartBytes(bytes: bigint, partNumber: number, partCount: number): number {
-    return partNumber === partCount ? Number(bytes) - this.partSize * (partCount - 1) : this.partSize;
+    return partNumber === partCount
+      ? Number(bytes) - this.partSize * (partCount - 1)
+      : this.partSize;
   }
 
   private normalizeEtag(etag: string): string {
@@ -418,7 +437,8 @@ export class UploadService implements OnModuleInit, OnModuleDestroy {
     resourceId: string,
     requestId?: string,
   ) {
-    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     return {
       actorUserId,
       action,

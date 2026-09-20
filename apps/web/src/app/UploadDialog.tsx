@@ -43,6 +43,39 @@ interface SavedUpload {
   fileSize: number;
 }
 
+interface PreviewFile {
+  archivePath: string;
+  submissionKey: string | null;
+  relativePath: string | null;
+  sizeBytes: number;
+  checksum: string | null;
+  included: boolean;
+  reasonCode: string | null;
+  starterTemplate: boolean;
+}
+
+interface IngestionManifest {
+  id: string;
+  status: 'SCANNING' | 'READY_FOR_REVIEW' | 'CONFIRMED' | 'READY_FOR_ANALYSIS' | 'FAILED';
+  structureMode: 'DIRECT' | 'SINGLE_WRAPPER' | 'GROUPED';
+  manifestChecksum: string;
+  acceptedFiles: number;
+  excludedFiles: number;
+  totalBytes: number;
+  sourceBundleBytes: number;
+  preview: {
+    warnings: string[];
+    files: PreviewFile[];
+    submissions: {
+      key: string;
+      studentName: string;
+      acceptedFiles: number;
+      excludedFiles: number;
+      sourceBytes: number;
+    }[];
+  };
+}
+
 const concurrency = 3;
 
 function bytes(value: number): string {
@@ -114,9 +147,21 @@ export function UploadDialog({
   const [session, setSession] = useState<UploadSession>();
   const [parts, setParts] = useState<PartProgress[]>([]);
   const [phase, setPhase] = useState<
-    'idle' | 'running' | 'paused' | 'verifying' | 'complete' | 'error'
+    | 'idle'
+    | 'running'
+    | 'paused'
+    | 'verifying'
+    | 'complete'
+    | 'scanning'
+    | 'review'
+    | 'confirming'
+    | 'ready'
+    | 'error'
   >('idle');
   const [message, setMessage] = useState<string>();
+  const [manifest, setManifest] = useState<IngestionManifest>();
+  const [previewFiles, setPreviewFiles] = useState<PreviewFile[]>([]);
+  const [ignorePatterns, setIgnorePatterns] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(1);
   const requests = useRef(new Map<number, XMLHttpRequest>());
   const paused = useRef(false);
@@ -319,6 +364,63 @@ export function UploadDialog({
     setPhase('idle');
   }
 
+  async function scan(): Promise<void> {
+    if (session === undefined) return;
+    setPhase('scanning');
+    setMessage(undefined);
+    try {
+      const patterns = ignorePatterns
+        .split('\n')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const result = await api<IngestionManifest>(`/uploads/${session.id}/ingest`, {
+        method: 'POST',
+        body: JSON.stringify({ ignorePatterns: patterns }),
+      });
+      setManifest(result);
+      setPreviewFiles(result.preview.files);
+      setPhase('review');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Archive scan failed.');
+      setPhase('complete');
+    }
+  }
+
+  async function confirm(): Promise<void> {
+    if (manifest === undefined) return;
+    setPhase('confirming');
+    setMessage(undefined);
+    try {
+      const changed = previewFiles.filter((file) => {
+        const original = manifest.preview.files.find(
+          (item) => item.archivePath === file.archivePath,
+        );
+        return original !== undefined && original.included !== file.included;
+      });
+      const result = await api<IngestionManifest>(`/ingestion-manifests/${manifest.id}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({
+          overrides: changed.map((file) => ({
+            archivePath: file.archivePath,
+            included: file.included,
+          })),
+        }),
+      });
+      setManifest(result);
+      setPreviewFiles(result.preview.files);
+      setPhase('ready');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Archive confirmation failed.');
+      setPhase('review');
+    }
+  }
+
+  function setIncluded(archivePath: string, included: boolean): void {
+    setPreviewFiles((current) =>
+      current.map((file) => (file.archivePath === archivePath ? { ...file, included } : file)),
+    );
+  }
+
   function drop(event: DragEvent<HTMLLabelElement>): void {
     event.preventDefault();
     choose(event.dataTransfer.files[0]);
@@ -330,20 +432,22 @@ export function UploadDialog({
         One ZIP, one folder per student. This assignment uses <strong>{assignment.language}</strong>{' '}
         for every submission.
       </p>
-      <label className="upload-drop" onDrop={drop} onDragOver={(event) => event.preventDefault()}>
-        <input
-          type="file"
-          accept=".zip,application/zip"
-          onChange={(event) => choose(event.target.files?.[0])}
-        />
-        <span className="upload-symbol">↑</span>
-        <strong>{file?.name ?? 'Drop a ZIP here or choose a file'}</strong>
-        <small>
-          {file === undefined
-            ? 'The archive is uploaded directly to object storage.'
-            : bytes(file.size)}
-        </small>
-      </label>
+      {phase !== 'review' && phase !== 'confirming' && phase !== 'ready' && (
+        <label className="upload-drop" onDrop={drop} onDragOver={(event) => event.preventDefault()}>
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            onChange={(event) => choose(event.target.files?.[0])}
+          />
+          <span className="upload-symbol">↑</span>
+          <strong>{file?.name ?? 'Drop a ZIP here or choose a file'}</strong>
+          <small>
+            {file === undefined
+              ? 'The archive is uploaded directly to object storage.'
+              : bytes(file.size)}
+          </small>
+        </label>
+      )}
       {saved !== undefined && file === undefined && (
         <p className="resume-note">
           Resume available for {saved.fileName} ({bytes(saved.fileSize)}). Select the same file.
@@ -385,8 +489,125 @@ export function UploadDialog({
         </div>
       )}
       {phase === 'complete' && (
-        <div className="success" role="status">
-          Upload verified · SHA-256 {session?.archiveChecksum?.slice(0, 16)}…
+        <>
+          <div className="success" role="status">
+            Upload verified · SHA-256 {session?.archiveChecksum?.slice(0, 16)}…
+          </div>
+          <label className="field ingest-ignore">
+            <span>
+              Additional ignore patterns <small>Optional, one per line</small>
+            </span>
+            <textarea
+              rows={3}
+              placeholder={'**/fixtures/**\n**/generated/**'}
+              value={ignorePatterns}
+              onChange={(event) => setIgnorePatterns(event.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {(phase === 'review' || phase === 'confirming') && manifest !== undefined && (
+        <section className="ingestion-review">
+          <div className="ingestion-summary">
+            <div>
+              <strong>{manifest.preview.submissions.length}</strong>
+              <span>submissions</span>
+            </div>
+            <div>
+              <strong>{previewFiles.filter((file) => file.included).length}</strong>
+              <span>included files</span>
+            </div>
+            <div>
+              <strong>{previewFiles.filter((file) => !file.included).length}</strong>
+              <span>excluded files</span>
+            </div>
+            <div>
+              <strong>{manifest.structureMode.replaceAll('_', ' ').toLowerCase()}</strong>
+              <span>structure</span>
+            </div>
+          </div>
+          {manifest.preview.warnings.map((warning) => (
+            <p className="review-warning" key={warning}>
+              {warning}
+            </p>
+          ))}
+          <div className="preview-tree">
+            {previewFiles.some((file) => file.starterTemplate) && (
+              <details open>
+                <summary>
+                  <strong>Starter template</strong>
+                  <span>
+                    {previewFiles.filter((file) => file.starterTemplate && file.included).length}{' '}
+                    shared source files
+                  </span>
+                </summary>
+                <div className="preview-files">
+                  {previewFiles
+                    .filter((file) => file.starterTemplate)
+                    .map((file) => (
+                      <label className={file.included ? '' : 'excluded'} key={file.archivePath}>
+                        <input
+                          type="checkbox"
+                          checked={file.included}
+                          disabled={file.checksum === null}
+                          onChange={(event) => setIncluded(file.archivePath, event.target.checked)}
+                        />
+                        <span title={file.archivePath}>
+                          {file.relativePath ?? file.archivePath}
+                        </span>
+                        <small>
+                          {file.reasonCode?.replaceAll('_', ' ').toLowerCase() ??
+                            bytes(file.sizeBytes)}
+                        </small>
+                      </label>
+                    ))}
+                </div>
+              </details>
+            )}
+            {manifest.preview.submissions.map((submission) => (
+              <details key={submission.key} open>
+                <summary>
+                  <strong>{submission.studentName}</strong>
+                  <span>
+                    {submission.acceptedFiles} source files · {bytes(submission.sourceBytes)}
+                  </span>
+                </summary>
+                <div className="preview-files">
+                  {previewFiles
+                    .filter((file) => file.submissionKey === submission.key)
+                    .map((file) => (
+                      <label className={file.included ? '' : 'excluded'} key={file.archivePath}>
+                        <input
+                          type="checkbox"
+                          checked={file.included}
+                          disabled={file.checksum === null}
+                          onChange={(event) => setIncluded(file.archivePath, event.target.checked)}
+                        />
+                        <span title={file.archivePath}>
+                          {file.relativePath ?? file.archivePath}
+                        </span>
+                        <small>
+                          {file.reasonCode?.replaceAll('_', ' ').toLowerCase() ??
+                            bytes(file.sizeBytes)}
+                        </small>
+                      </label>
+                    ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+      {phase === 'ready' && manifest !== undefined && (
+        <div className="ingestion-ready" role="status">
+          <span>✓</span>
+          <div>
+            <strong>Submissions are ready for analysis</strong>
+            <p>
+              {manifest.acceptedFiles} files packed into {bytes(manifest.sourceBundleBytes)} of
+              versioned source bundles.
+            </p>
+          </div>
         </div>
       )}
       {message && (
@@ -398,7 +619,9 @@ export function UploadDialog({
         <button
           className="secondary-button"
           onClick={() => void cancel()}
-          disabled={phase === 'verifying' || phase === 'complete'}
+          disabled={['verifying', 'complete', 'scanning', 'review', 'confirming', 'ready'].includes(
+            phase,
+          )}
         >
           Cancel upload
         </button>
@@ -422,13 +645,37 @@ export function UploadDialog({
           </button>
         )}
         {phase === 'complete' && (
-          <button className="primary-button" onClick={onClose}>
-            Continue
+          <button className="primary-button" onClick={() => void scan()}>
+            Scan archive
           </button>
         )}
         {phase === 'verifying' && (
           <button className="primary-button" disabled>
             Verifying…
+          </button>
+        )}
+        {phase === 'scanning' && (
+          <button className="primary-button" disabled>
+            Scanning safely…
+          </button>
+        )}
+        {phase === 'review' && (
+          <button
+            className="primary-button"
+            disabled={!previewFiles.some((file) => file.included)}
+            onClick={() => void confirm()}
+          >
+            Confirm {previewFiles.filter((file) => file.included).length} files
+          </button>
+        )}
+        {phase === 'confirming' && (
+          <button className="primary-button" disabled>
+            Creating source bundles…
+          </button>
+        )}
+        {phase === 'ready' && (
+          <button className="primary-button" onClick={onClose}>
+            Done
           </button>
         )}
       </div>

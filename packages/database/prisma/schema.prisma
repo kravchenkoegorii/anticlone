@@ -56,6 +56,9 @@ enum IngestionStatus {
   SCANNING
   EXTRACTING
   INDEXING
+  READY_FOR_REVIEW
+  CONFIRMED
+  READY_FOR_ANALYSIS
   COMPLETED
   FAILED
 }
@@ -198,25 +201,31 @@ model UploadPart {
 }
 
 model IngestionManifest {
-  id               String          @id @default(uuid()) @db.Uuid
-  assignmentId     String          @db.Uuid
-  uploadSessionId  String          @db.Uuid
-  attempt          Int             @default(1)
-  status           IngestionStatus @default(PENDING)
-  archiveChecksum  String
-  manifestChecksum String?
-  acceptedFiles    Int             @default(0)
-  excludedFiles    Int             @default(0)
-  totalBytes       BigInt          @default(0)
-  errorCode        String?
-  errorMessage     String?
-  startedAt        DateTime?
-  completedAt      DateTime?
-  assignment       Assignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  uploadSession    UploadSession   @relation(fields: [uploadSessionId], references: [id], onDelete: Restrict)
-  exclusions       ExcludedFile[]
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  id                 String          @id @default(uuid()) @db.Uuid
+  assignmentId       String          @db.Uuid
+  uploadSessionId    String          @db.Uuid
+  attempt            Int             @default(1)
+  status             IngestionStatus @default(PENDING)
+  archiveChecksum    String
+  manifestChecksum   String?
+  rulesVersion       String
+  structureMode      String?
+  preview            Json?
+  acceptedFiles      Int             @default(0)
+  excludedFiles      Int             @default(0)
+  totalBytes         BigInt          @default(0)
+  sourceBundleBytes  BigInt          @default(0)
+  starterTemplateKey String?
+  errorCode          String?
+  errorMessage       String?
+  startedAt          DateTime?
+  confirmedAt        DateTime?
+  completedAt        DateTime?
+  assignment         Assignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  uploadSession      UploadSession   @relation(fields: [uploadSessionId], references: [id], onDelete: Restrict)
+  exclusions         ExcludedFile[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   @@unique([uploadSessionId, attempt])
   @@index([assignmentId, createdAt])

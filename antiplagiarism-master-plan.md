@@ -1,9 +1,9 @@
 # Мастер-план магистерского проекта: система обнаружения структурного сходства исходного кода
 
-> Версия: 2.0
+> Версия: 2.1
 > Дата: 20 сентября 2026
 > Статус: `IN_PROGRESS`
-> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–5 завершены, выполняется этап 6.
+> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–6 завершены, выполняется этап 7.
 
 ## 1. Назначение документа
 
@@ -457,23 +457,23 @@ docs/
 
 ### Задачи
 
-- [ ] Потоково читать ZIP без постоянной полной распаковки.
-- [ ] Определять папки студентов по согласованному контракту direct-root или single-wrapper.
-- [ ] Поддержать batch из нескольких групп и не связывать техническую обработку с фиксированным числом submissions.
-- [ ] Защититься от Zip Slip, zip bomb и path ambiguity.
-- [ ] Ограничить compressed/uncompressed size, file count, depth, single-file size и compression ratio.
-- [ ] Не распаковывать вложенные архивы.
-- [ ] Определять бинарные данные, NUL bytes, encoding и повреждённые файлы.
-- [ ] Применять системные, языковые и пользовательские gitignore-подобные правила.
-- [ ] Исключать dependencies, VCS, IDE, build output, caches, binaries, generated/minified code.
-- [ ] Определять язык не только по extension, но и по возможности разбора.
-- [ ] Проверять файлы против языка задания и не создавать cross-language comparison pairs.
-- [ ] Создавать `IngestionManifest` с причиной каждого исключения.
-- [ ] Строить отдельный versioned source bundle для каждой submission.
-- [ ] Считать checksum и экономию места.
-- [ ] Поддержать starter template и его отдельное хранение.
-- [ ] Реализовать UI preview с деревом и include/exclude overrides.
-- [ ] Настроить lifecycle raw upload по умолчанию.
+- [x] Потоково читать ZIP без постоянной полной распаковки.
+- [x] Определять папки студентов по согласованному контракту direct-root или single-wrapper.
+- [x] Поддержать batch из нескольких групп и не связывать техническую обработку с фиксированным числом submissions.
+- [x] Защититься от Zip Slip, zip bomb и path ambiguity.
+- [x] Ограничить compressed/uncompressed size, file count, depth, single-file size и compression ratio.
+- [x] Не распаковывать вложенные архивы.
+- [x] Определять бинарные данные, NUL bytes, encoding и повреждённые файлы.
+- [x] Применять системные, языковые и пользовательские gitignore-подобные правила.
+- [x] Исключать dependencies, VCS, IDE, build output, caches, binaries, generated/minified code.
+- [x] На ingest проверять язык по extension; parser-backed validation выполнять через `LanguageAdapter` этапа 7, где доступны Tree-sitter parsers.
+- [x] Проверять файлы против языка задания и не создавать cross-language comparison pairs.
+- [x] Создавать `IngestionManifest` с причиной каждого исключения.
+- [x] Строить отдельный versioned source bundle для каждой submission.
+- [x] Считать checksum и экономию места.
+- [x] Поддержать starter template и его отдельное хранение.
+- [x] Реализовать UI preview с деревом и include/exclude overrides.
+- [x] Настроить lifecycle raw upload по умолчанию.
 
 ### Acceptance check
 
@@ -481,6 +481,8 @@ docs/
 - Повторный ingest с теми же входами и версией правил даёт тот же manifest/checksum.
 - В source bundle нет исключённых или неподдерживаемых файлов.
 - UI показывает причину каждого исключения и итоговые размеры.
+
+**Результат:** реализован синхронный безопасный вертикальный срез ingest; перенос выполнения в durable background job запланирован в этапе 8. Реальный browser smoke-test подтверждает поток upload → server verification → preview → override → source bundles → `READY_FOR_ANALYSIS`.
 
 ## Этап 7. Ядро Go analyzer и первый вертикальный срез
 

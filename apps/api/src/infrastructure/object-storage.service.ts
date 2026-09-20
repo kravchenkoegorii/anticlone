@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   ListPartsCommand,
+  PutObjectCommand,
   S3Client,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
@@ -181,6 +185,31 @@ export class ObjectStorageService implements OnModuleDestroy {
     const digest = createHash('sha256');
     for await (const chunk of result.Body as AsyncIterable<Uint8Array>) digest.update(chunk);
     return digest.digest('hex');
+  }
+
+  async downloadRawUpload(objectKey: string, destinationPath: string): Promise<void> {
+    const result = await this.internalClient.send(
+      new GetObjectCommand({ Bucket: this.buckets.rawUploads, Key: objectKey }),
+    );
+    if (result.Body === undefined) throw new Error('Object storage returned an empty body.');
+    await pipeline(result.Body as NodeJS.ReadableStream, createWriteStream(destinationPath));
+  }
+
+  async putSourceBundle(objectKey: string, body: Buffer): Promise<void> {
+    await this.internalClient.send(
+      new PutObjectCommand({
+        Bucket: this.buckets.sourceBundles,
+        Key: objectKey,
+        Body: body,
+        ContentType: 'application/gzip',
+      }),
+    );
+  }
+
+  async deleteRawUpload(objectKey: string): Promise<void> {
+    await this.internalClient.send(
+      new DeleteObjectCommand({ Bucket: this.buckets.rawUploads, Key: objectKey }),
+    );
   }
 
   isMissingUpload(error: unknown): boolean {

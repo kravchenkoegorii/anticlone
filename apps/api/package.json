@@ -9,7 +9,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
     "pretest": "pnpm --filter @antiplagiarism/database build",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run src --passWithNoTests --no-file-parallelism"
   },
   "dependencies": {
     "@antiplagiarism/database": "workspace:*",
@@ -22,17 +22,23 @@
     "@nestjs/terminus": "12.0.0",
     "@nestjs/throttler": "6.6.0",
     "argon2": "0.45.1",
+    "chardet": "2.2.0",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "cookie": "2.0.1",
+    "ignore": "7.0.9",
     "joi": "18.2.9",
     "jose": "6.2.12",
     "redis": "6.2.1",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
     "tsx": "4.23.13",
-    "vitest": "5.0.1"
+    "vitest": "5.0.1",
+    "yazl": "3.3.1"
   }
 }

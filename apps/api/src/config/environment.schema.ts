@@ -32,4 +32,9 @@ export const environmentSchema = Joi.object({
   UPLOAD_SESSION_TTL_SECONDS: Joi.number().integer().min(900).default(86_400),
   UPLOAD_URL_TTL_SECONDS: Joi.number().integer().min(60).max(3600).default(900),
   UPLOAD_MAX_ACTIVE_PER_USER: Joi.number().integer().min(1).max(20).default(5),
+  INGEST_MAX_FILES: Joi.number().integer().min(1).default(20_000),
+  INGEST_MAX_UNCOMPRESSED_BYTES: Joi.number().integer().min(1).default(8_589_934_592),
+  INGEST_MAX_SOURCE_FILE_BYTES: Joi.number().integer().min(1).default(2_097_152),
+  INGEST_MAX_DEPTH: Joi.number().integer().min(1).default(20),
+  INGEST_MAX_COMPRESSION_RATIO: Joi.number().min(1).default(100),
 });

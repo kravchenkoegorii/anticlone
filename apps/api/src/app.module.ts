@@ -9,6 +9,7 @@ import { environmentSchema } from './config/environment.schema.js';
 import { CourseModule } from './courses/course.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
+import { IngestionModule } from './ingestion/ingestion.module.js';
 import { UploadModule } from './uploads/upload.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { UploadModule } from './uploads/upload.module.js';
     AuthModule,
     CourseModule,
     UploadModule,
+    IngestionModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ApiThrottlerGuard }],
 })

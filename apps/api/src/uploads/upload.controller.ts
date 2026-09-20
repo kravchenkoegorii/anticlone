@@ -17,7 +17,8 @@ import { CompleteUploadDto, CreateUploadDto, PresignPartsDto } from './upload.dt
 import { UploadService } from './upload.service.js';
 
 function userId(request: AuthenticatedRequest): string {
-  if (request.user === undefined) throw new Error('AccessGuard did not attach an authenticated user.');
+  if (request.user === undefined)
+    throw new Error('AccessGuard did not attach an authenticated user.');
   return request.user.id;
 }
 
