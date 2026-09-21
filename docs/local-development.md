@@ -21,6 +21,13 @@ variables from `.env.example`. Browser state stores only the upload session iden
 file metadata; part ETags are recovered from MinIO, then checked with sizes and SHA-256 before
 the API marks an upload complete.
 
+The analyzer reads confirmed source bundles directly from MinIO and writes compressed,
+versioned result artifacts back to the `analysis-artifacts` bucket. Its parser registry supports
+JavaScript, TypeScript/TSX, Python, Java, and Go. `ANALYZER_MAX_BUNDLE_BYTES` bounds both the
+compressed and decompressed bundle size; `ANALYZER_MAX_PARALLELISM` caps concurrent submission
+preprocessing in addition to the Go CPU limit. Analyzer process memory is only an LRU cache, so
+restarting the container does not remove source bundles or completed result artifacts.
+
 Use the health endpoints to inspect dependencies:
 
 - API liveness: `http://localhost:3000/v1/health/live`

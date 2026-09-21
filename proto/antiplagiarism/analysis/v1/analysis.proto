@@ -17,6 +17,8 @@ message AnalysisRequest {
   ProgrammingLanguage language = 4;
   string source_bundle_object_key = 5;
   repeated AlgorithmConfiguration algorithms = 6;
+  repeated string source_bundle_object_keys = 7;
+  string result_object_prefix = 8;
 }
 
 message AlgorithmConfiguration {

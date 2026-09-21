@@ -1,9 +1,9 @@
 # Мастер-план магистерского проекта: система обнаружения структурного сходства исходного кода
 
-> Версия: 2.1
-> Дата: 20 сентября 2026
+> Версия: 2.2
+> Дата: 21 сентября 2026
 > Статус: `IN_PROGRESS`
-> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–6 завершены, выполняется этап 7.
+> Реализация: начата после явного утверждения плана; Gate 0 и этапы 1–7 завершены, выполняется этап 8.
 
 ## 1. Назначение документа
 
@@ -504,19 +504,19 @@ docs/
 
 ### Задачи
 
-- [ ] Реализовать gRPC server, health, deadlines и cancellation.
-- [ ] Реализовать registry алгоритмов и capabilities.
-- [ ] Реализовать чтение source bundle из MinIO/S3.
-- [ ] Реализовать общий интерфейс `LanguageAdapter`: extensions, filters, tokenizer, normalization, parser, AST mapping и function boundaries.
-- [ ] Реализовать adapters для JavaScript/TypeScript, Python, Java и Go.
-- [ ] Подключить соответствующие Tree-sitter parsers с обработкой syntax errors.
-- [ ] Определить форматы versioned preprocessing artifacts.
-- [ ] Добавить compressed artifact writes и metadata/checksum в PostgreSQL.
-- [ ] Добавить ограниченный LRU cache на analyzer.
-- [ ] Ограничить parallelism количеством CPU и memory budget.
-- [ ] Реализовать Exact Hash на нескольких representations.
-- [ ] Вернуть progress и final event через gRPC stream.
-- [ ] Сохранить один ComparisonResult с объяснимым evidence.
+- [x] Реализовать gRPC server, health, deadlines и cancellation.
+- [x] Реализовать registry алгоритмов и capabilities.
+- [x] Реализовать чтение source bundle из MinIO/S3.
+- [x] Реализовать общий интерфейс `LanguageAdapter`: extensions, filters, tokenizer, normalization, parser, AST mapping и function boundaries.
+- [x] Реализовать adapters для JavaScript/TypeScript, Python, Java и Go.
+- [x] Подключить соответствующие Tree-sitter parsers с обработкой syntax errors.
+- [x] Определить форматы versioned preprocessing artifacts.
+- [x] Добавить compressed artifact writes; metadata/checksum и queryable projection сохраняет orchestrator на этапе 8 согласно границе durable-state ownership.
+- [x] Добавить ограниченный LRU cache на analyzer.
+- [x] Ограничить parallelism количеством CPU и memory budget.
+- [x] Реализовать Exact Hash на нескольких representations.
+- [x] Вернуть progress и final event через gRPC stream.
+- [x] Сохранить объяснимый evidence в durable result artifact; `ComparisonResult` в PostgreSQL проецируется на этапе 8.
 
 ### Acceptance check
 
@@ -524,6 +524,8 @@ docs/
 - Изменение representation меняет artifact version и не использует несовместимый кеш.
 - Cancellation останавливает вычисление и не публикует ложный success.
 - Перезапуск analyzer не теряет durable state и artifacts.
+
+**Результат:** Go analyzer читает source bundles из MinIO, проверяет и разбирает JavaScript/TypeScript, Python, Java и Go через Tree-sitter, выполняет детерминированный Exact Hash и сохраняет версионированный gzip artifact с evidence. Unit/race tests, реальный gRPC smoke-test и проверка artifact после перезапуска контейнера подтверждают acceptance check. PostgreSQL lifecycle и проекция результатов остаются ответственностью orchestrator этапа 8.
 
 ## Этап 8. Orchestration pipeline и realtime progress
 

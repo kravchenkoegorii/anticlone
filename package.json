@@ -15,7 +15,7 @@
     "typecheck": "pnpm db:generate && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test && pnpm test:go",
     "test:go": "cd apps/analyzer-go && GOCACHE=/tmp/antiplagitarism-go-build go test ./...",
-    "contracts:generate": "buf generate",
+    "contracts:generate": "GOWORK=off buf generate",
     "contracts:lint": "buf format -d --exit-code && buf lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

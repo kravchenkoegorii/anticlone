@@ -12,6 +12,8 @@ import (
 
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/healthcheck"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/server"
+	analysisservice "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/service"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
 )
 
 func main() {
@@ -30,6 +32,11 @@ func main() {
 		address = ":50051"
 	}
 
+	objectStore, err := storage.NewFromEnvironment()
+	if err != nil {
+		slog.Error("failed to configure object storage", "error", err)
+		os.Exit(1)
+	}
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		slog.Error("failed to bind gRPC listener", "address", address, "error", err)
@@ -37,7 +44,7 @@ func main() {
 	}
 
 	slog.Info("analyzer gRPC server started", "address", listener.Addr().String())
-	if err := server.Serve(ctx, listener); err != nil && !errors.Is(err, context.Canceled) {
+	if err := server.Serve(ctx, listener, analysisservice.NewAnalysis(objectStore)); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("analyzer gRPC server stopped with an error", "error", err)
 		os.Exit(1)
 	}

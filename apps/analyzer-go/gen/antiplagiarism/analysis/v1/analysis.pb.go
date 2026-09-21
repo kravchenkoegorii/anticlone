@@ -275,15 +275,17 @@ func (AnalysisRunStatus) EnumDescriptor() ([]byte, []int) {
 }
 
 type AnalysisRequest struct {
-	state                 protoimpl.MessageState    `protogen:"open.v1"`
-	RequestId             string                    `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	RunId                 string                    `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	AssignmentId          string                    `protobuf:"bytes,3,opt,name=assignment_id,json=assignmentId,proto3" json:"assignment_id,omitempty"`
-	Language              ProgrammingLanguage       `protobuf:"varint,4,opt,name=language,proto3,enum=antiplagiarism.analysis.v1.ProgrammingLanguage" json:"language,omitempty"`
-	SourceBundleObjectKey string                    `protobuf:"bytes,5,opt,name=source_bundle_object_key,json=sourceBundleObjectKey,proto3" json:"source_bundle_object_key,omitempty"`
-	Algorithms            []*AlgorithmConfiguration `protobuf:"bytes,6,rep,name=algorithms,proto3" json:"algorithms,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                  protoimpl.MessageState    `protogen:"open.v1"`
+	RequestId              string                    `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	RunId                  string                    `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	AssignmentId           string                    `protobuf:"bytes,3,opt,name=assignment_id,json=assignmentId,proto3" json:"assignment_id,omitempty"`
+	Language               ProgrammingLanguage       `protobuf:"varint,4,opt,name=language,proto3,enum=antiplagiarism.analysis.v1.ProgrammingLanguage" json:"language,omitempty"`
+	SourceBundleObjectKey  string                    `protobuf:"bytes,5,opt,name=source_bundle_object_key,json=sourceBundleObjectKey,proto3" json:"source_bundle_object_key,omitempty"`
+	Algorithms             []*AlgorithmConfiguration `protobuf:"bytes,6,rep,name=algorithms,proto3" json:"algorithms,omitempty"`
+	SourceBundleObjectKeys []string                  `protobuf:"bytes,7,rep,name=source_bundle_object_keys,json=sourceBundleObjectKeys,proto3" json:"source_bundle_object_keys,omitempty"`
+	ResultObjectPrefix     string                    `protobuf:"bytes,8,opt,name=result_object_prefix,json=resultObjectPrefix,proto3" json:"result_object_prefix,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *AnalysisRequest) Reset() {
@@ -356,6 +358,20 @@ func (x *AnalysisRequest) GetAlgorithms() []*AlgorithmConfiguration {
 		return x.Algorithms
 	}
 	return nil
+}
+
+func (x *AnalysisRequest) GetSourceBundleObjectKeys() []string {
+	if x != nil {
+		return x.SourceBundleObjectKeys
+	}
+	return nil
+}
+
+func (x *AnalysisRequest) GetResultObjectPrefix() string {
+	if x != nil {
+		return x.ResultObjectPrefix
+	}
+	return ""
 }
 
 type AlgorithmConfiguration struct {
@@ -714,7 +730,7 @@ var File_antiplagiarism_analysis_v1_analysis_proto protoreflect.FileDescriptor
 
 const file_antiplagiarism_analysis_v1_analysis_proto_rawDesc = "" +
 	"\n" +
-	")antiplagiarism/analysis/v1/analysis.proto\x12\x1aantiplagiarism.analysis.v1\"\xc6\x02\n" +
+	")antiplagiarism/analysis/v1/analysis.proto\x12\x1aantiplagiarism.analysis.v1\"\xb3\x03\n" +
 	"\x0fAnalysisRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x15\n" +
@@ -724,7 +740,9 @@ const file_antiplagiarism_analysis_v1_analysis_proto_rawDesc = "" +
 	"\x18source_bundle_object_key\x18\x05 \x01(\tR\x15sourceBundleObjectKey\x12R\n" +
 	"\n" +
 	"algorithms\x18\x06 \x03(\v22.antiplagiarism.analysis.v1.AlgorithmConfigurationR\n" +
-	"algorithms\"\xf4\x01\n" +
+	"algorithms\x129\n" +
+	"\x19source_bundle_object_keys\x18\a \x03(\tR\x16sourceBundleObjectKeys\x120\n" +
+	"\x14result_object_prefix\x18\b \x01(\tR\x12resultObjectPrefix\"\xf4\x01\n" +
 	"\x16AlgorithmConfiguration\x127\n" +
 	"\x02id\x18\x01 \x01(\x0e2'.antiplagiarism.analysis.v1.AlgorithmIdR\x02id\x12b\n" +
 	"\n" +

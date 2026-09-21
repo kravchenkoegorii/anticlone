@@ -2,24 +2,74 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/cache"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/exacthash"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
-const AnalyzerVersion = "0.1.0"
+const AnalyzerVersion = "0.2.0"
+
+type ResultArtifact struct {
+	SchemaVersion        int                            `json:"schemaVersion"`
+	AnalyzerVersion      string                         `json:"analyzerVersion"`
+	ParserVersion        string                         `json:"parserVersion"`
+	NormalizationVersion string                         `json:"normalizationVersion"`
+	Algorithm            string                         `json:"algorithm"`
+	AlgorithmVersion     string                         `json:"algorithmVersion"`
+	Representation       string                         `json:"representation"`
+	RunID                string                         `json:"runId"`
+	CreatedAt            string                         `json:"createdAt"`
+	Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
+	Comparisons          []exacthash.Comparison         `json:"comparisons"`
+}
 
 type Analysis struct {
 	analysisv1.UnimplementedAnalysisServiceServer
+	store       storage.ObjectStore
+	adapters    map[string]language.Adapter
+	cache       *cache.LRU[exacthash.SubmissionArtifact]
+	parallelism int
+	mu          sync.Mutex
+	runs        map[string]context.CancelFunc
+	statuses    map[string]analysisv1.AnalysisRunStatus
 }
 
-func NewAnalysis() *Analysis {
-	return &Analysis{}
+func NewAnalysis(stores ...storage.ObjectStore) *Analysis {
+	var objectStore storage.ObjectStore = storage.NewMemoryObjectStore()
+	if len(stores) > 0 && stores[0] != nil {
+		objectStore = stores[0]
+	}
+	parallelism := runtime.GOMAXPROCS(0)
+	if raw := strings.TrimSpace(os.Getenv("ANALYZER_MAX_PARALLELISM")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			parallelism = min(parallelism, parsed)
+		}
+	}
+	return &Analysis{
+		store: objectStore, adapters: language.Registry(),
+		cache: cache.NewLRU[exacthash.SubmissionArtifact](128), parallelism: max(1, parallelism),
+		runs: make(map[string]context.CancelFunc), statuses: make(map[string]analysisv1.AnalysisRunStatus),
+	}
 }
 
-func (service *Analysis) GetCapabilities(
-	context.Context,
-	*analysisv1.GetCapabilitiesRequest,
-) (*analysisv1.GetCapabilitiesResponse, error) {
+func (service *Analysis) GetCapabilities(context.Context, *analysisv1.GetCapabilitiesRequest) (*analysisv1.GetCapabilitiesResponse, error) {
 	return &analysisv1.GetCapabilitiesResponse{
 		Languages: []analysisv1.ProgrammingLanguage{
 			analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_JAVASCRIPT,
@@ -42,12 +92,259 @@ func (service *Analysis) GetCapabilities(
 	}, nil
 }
 
-func (service *Analysis) CancelAnalysis(
-	context.Context,
-	*analysisv1.CancelAnalysisRequest,
-) (*analysisv1.CancelAnalysisResponse, error) {
-	return &analysisv1.CancelAnalysisResponse{
-		Accepted: false,
-		Status:   analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_UNSPECIFIED,
-	}, nil
+func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream grpc.ServerStreamingServer[analysisv1.AnalysisEvent]) error {
+	if request.GetRequestId() == "" || request.GetRunId() == "" || request.GetAssignmentId() == "" {
+		return status.Error(codes.InvalidArgument, "request_id, run_id, and assignment_id are required")
+	}
+	adapter, ok := service.adapters[languageID(request.GetLanguage())]
+	if !ok {
+		return status.Error(codes.InvalidArgument, "unsupported programming language")
+	}
+	keys := append([]string(nil), request.GetSourceBundleObjectKeys()...)
+	if len(keys) == 0 && request.GetSourceBundleObjectKey() != "" {
+		keys = []string{request.GetSourceBundleObjectKey()}
+	}
+	if len(keys) < 2 {
+		return status.Error(codes.InvalidArgument, "at least two source bundle object keys are required")
+	}
+	representation, err := exactHashRepresentation(request.GetAlgorithms())
+	if err != nil {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
+	prefix := strings.Trim(request.GetResultObjectPrefix(), "/")
+	if prefix == "" {
+		prefix = "runs/" + request.GetRunId()
+	}
+	if strings.Contains(prefix, "..") {
+		return status.Error(codes.InvalidArgument, "result object prefix is invalid")
+	}
+
+	ctx, cancel := context.WithCancel(stream.Context())
+	if !service.register(request.GetRunId(), cancel) {
+		cancel()
+		return status.Error(codes.AlreadyExists, "analysis run is already active")
+	}
+	terminal := analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_FAILED
+	defer func() {
+		cancel()
+		service.finish(request.GetRunId(), terminal)
+	}()
+	sequence := uint64(0)
+	emit := func(stage analysisv1.AnalysisStage, progress uint32, message, objectKey, errorCode string) error {
+		sequence++
+		return stream.Send(&analysisv1.AnalysisEvent{
+			RequestId: request.GetRequestId(), RunId: request.GetRunId(), Sequence: sequence,
+			Stage: stage, ProgressPercent: progress, Message: message,
+			ResultObjectKey: objectKey, ErrorCode: errorCode,
+		})
+	}
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_VALIDATING, 5, "Request validated", "", ""); err != nil {
+		return err
+	}
+
+	bundles := make([]storage.SourceBundle, 0, len(keys))
+	seen := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		if ctx.Err() != nil {
+			return service.canceled(emit, &terminal)
+		}
+		bundle, readErr := service.store.ReadSourceBundle(ctx, key)
+		if readErr != nil {
+			if errors.Is(readErr, context.Canceled) {
+				return service.canceled(emit, &terminal)
+			}
+			return service.failed(emit, "SOURCE_BUNDLE_READ_FAILED", readErr)
+		}
+		if _, duplicate := seen[bundle.SubmissionKey]; duplicate {
+			return service.failed(emit, "DUPLICATE_SUBMISSION", errors.New("duplicate submission key"))
+		}
+		seen[bundle.SubmissionKey] = struct{}{}
+		bundles = append(bundles, bundle)
+	}
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_PARSING, 25, "Source bundles loaded", "", ""); err != nil {
+		return err
+	}
+
+	prepared, prepareErr := service.prepareAll(ctx, adapter, bundles, representation)
+	if prepareErr != nil {
+		if errors.Is(prepareErr, context.Canceled) {
+			return service.canceled(emit, &terminal)
+		}
+		return service.failed(emit, "PREPROCESSING_FAILED", prepareErr)
+	}
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_NORMALIZING, 60, "Versioned artifacts prepared", "", ""); err != nil {
+		return err
+	}
+
+	comparisons := make([]exacthash.Comparison, 0, len(prepared)*(len(prepared)-1)/2)
+	for left := 0; left < len(prepared); left++ {
+		for right := left + 1; right < len(prepared); right++ {
+			if ctx.Err() != nil {
+				return service.canceled(emit, &terminal)
+			}
+			comparisons = append(comparisons, exacthash.Compare(prepared[left], prepared[right]))
+		}
+	}
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPARING, 80, "Exact Hash comparisons completed", "", ""); err != nil {
+		return err
+	}
+
+	artifact := ResultArtifact{
+		SchemaVersion: 1, AnalyzerVersion: AnalyzerVersion, ParserVersion: language.ParserVersion,
+		NormalizationVersion: language.NormalizationVersion, Algorithm: "exact-hash",
+		AlgorithmVersion: exacthash.Version, Representation: representation, RunID: request.GetRunId(),
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), Submissions: prepared, Comparisons: comparisons,
+	}
+	payload, err := json.Marshal(artifact)
+	if err != nil {
+		return service.failed(emit, "ARTIFACT_ENCODING_FAILED", err)
+	}
+	identity, err := json.Marshal(struct {
+		ParserVersion        string                         `json:"parserVersion"`
+		NormalizationVersion string                         `json:"normalizationVersion"`
+		AlgorithmVersion     string                         `json:"algorithmVersion"`
+		Representation       string                         `json:"representation"`
+		Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
+	}{language.ParserVersion, language.NormalizationVersion, exacthash.Version, representation, prepared})
+	if err != nil {
+		return service.failed(emit, "ARTIFACT_IDENTITY_FAILED", err)
+	}
+	digest := sha256.Sum256(identity)
+	objectKey := fmt.Sprintf("%s/exact-hash-%s.json.gz", prefix, hex.EncodeToString(digest[:]))
+	if _, err := service.store.WriteArtifact(ctx, objectKey, payload); err != nil {
+		if errors.Is(err, context.Canceled) {
+			return service.canceled(emit, &terminal)
+		}
+		return service.failed(emit, "ARTIFACT_WRITE_FAILED", err)
+	}
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_PERSISTING, 95, "Result artifact persisted", objectKey, ""); err != nil {
+		return err
+	}
+	terminal = analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_COMPLETED
+	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPLETED, 100, "Analysis completed", objectKey, "")
+}
+
+func (service *Analysis) CancelAnalysis(_ context.Context, request *analysisv1.CancelAnalysisRequest) (*analysisv1.CancelAnalysisResponse, error) {
+	if request.GetRunId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "run_id is required")
+	}
+	service.mu.Lock()
+	cancel, active := service.runs[request.GetRunId()]
+	current := service.statuses[request.GetRunId()]
+	service.mu.Unlock()
+	if active {
+		cancel()
+		return &analysisv1.CancelAnalysisResponse{Accepted: true, Status: analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_RUNNING}, nil
+	}
+	return &analysisv1.CancelAnalysisResponse{Accepted: false, Status: current}, nil
+}
+
+func (service *Analysis) prepareAll(ctx context.Context, adapter language.Adapter, bundles []storage.SourceBundle, representation string) ([]exacthash.SubmissionArtifact, error) {
+	prepared := make([]exacthash.SubmissionArtifact, len(bundles))
+	semaphore := make(chan struct{}, service.parallelism)
+	var wait sync.WaitGroup
+	var firstErr error
+	var errorMu sync.Mutex
+	for index, bundle := range bundles {
+		index, bundle := index, bundle
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			select {
+			case semaphore <- struct{}{}:
+				defer func() { <-semaphore }()
+			case <-ctx.Done():
+				errorMu.Lock()
+				if firstErr == nil {
+					firstErr = ctx.Err()
+				}
+				errorMu.Unlock()
+				return
+			}
+			cacheKey := strings.Join([]string{
+				bundle.Checksum, adapter.ID(), language.ParserVersion,
+				language.NormalizationVersion, representation,
+			}, ":")
+			if cached, found := service.cache.Get(cacheKey); found {
+				prepared[index] = cached
+				return
+			}
+			artifact, err := exacthash.Prepare(adapter, bundle, representation)
+			if err != nil {
+				errorMu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				errorMu.Unlock()
+				return
+			}
+			service.cache.Put(cacheKey, artifact)
+			prepared[index] = artifact
+		}()
+	}
+	wait.Wait()
+	return prepared, firstErr
+}
+
+func (service *Analysis) register(runID string, cancel context.CancelFunc) bool {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	if _, exists := service.runs[runID]; exists {
+		return false
+	}
+	service.runs[runID] = cancel
+	service.statuses[runID] = analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_RUNNING
+	return true
+}
+
+func (service *Analysis) finish(runID string, terminal analysisv1.AnalysisRunStatus) {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	delete(service.runs, runID)
+	service.statuses[runID] = terminal
+}
+
+func (service *Analysis) canceled(emit func(analysisv1.AnalysisStage, uint32, string, string, string) error, terminal *analysisv1.AnalysisRunStatus) error {
+	*terminal = analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_CANCELED
+	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_CANCELED, 0, "Analysis canceled", "", "CANCELED")
+}
+
+func (service *Analysis) failed(emit func(analysisv1.AnalysisStage, uint32, string, string, string) error, code string, cause error) error {
+	_ = cause
+	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_FAILED, 0, "Analysis failed", "", code)
+}
+
+func exactHashRepresentation(configurations []*analysisv1.AlgorithmConfiguration) (string, error) {
+	if len(configurations) != 1 {
+		return "", errors.New("exactly one algorithm configuration is required per analysis job")
+	}
+	configuration := configurations[0]
+	if configuration.GetId() != analysisv1.AlgorithmId_ALGORITHM_ID_EXACT_HASH {
+		return "", errors.New("only Exact Hash is executable in this analyzer version")
+	}
+	representation := configuration.GetParameters()["representation"]
+	if representation == "" {
+		representation = "compact"
+	}
+	if representation != "raw" && representation != "compact" && representation != "tokens" && representation != "syntax" {
+		return "", errors.New("unsupported Exact Hash representation")
+	}
+	return representation, nil
+}
+
+func languageID(value analysisv1.ProgrammingLanguage) string {
+	switch value {
+	case analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_JAVASCRIPT:
+		return "javascript"
+	case analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_TYPESCRIPT:
+		return "typescript"
+	case analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_PYTHON:
+		return "python"
+	case analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_JAVA:
+		return "java"
+	case analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_GO:
+		return "go"
+	default:
+		return ""
+	}
 }

@@ -19,12 +19,16 @@ import (
 
 const AnalysisServiceName = "antiplagiarism.analysis.v1.AnalysisService"
 
-func New() (*grpc.Server, *health.Server) {
+func New(services ...analysisv1.AnalysisServiceServer) (*grpc.Server, *health.Server) {
 	grpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(loggingUnaryInterceptor),
 		grpc.ChainStreamInterceptor(loggingStreamInterceptor),
 	)
-	analysisv1.RegisterAnalysisServiceServer(grpcServer, analysisservice.NewAnalysis())
+	var analysis analysisv1.AnalysisServiceServer = analysisservice.NewAnalysis()
+	if len(services) > 0 && services[0] != nil {
+		analysis = services[0]
+	}
+	analysisv1.RegisterAnalysisServiceServer(grpcServer, analysis)
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	healthServer.SetServingStatus(AnalysisServiceName, healthpb.HealthCheckResponse_SERVING)
@@ -90,8 +94,8 @@ func correlationAttributes(ctx context.Context) []any {
 	return attributes
 }
 
-func Serve(ctx context.Context, listener net.Listener) error {
-	grpcServer, healthServer := New()
+func Serve(ctx context.Context, listener net.Listener, services ...analysisv1.AnalysisServiceServer) error {
+	grpcServer, healthServer := New(services...)
 	stopped := make(chan struct{})
 
 	go func() {

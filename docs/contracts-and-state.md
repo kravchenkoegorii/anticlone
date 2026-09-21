@@ -56,6 +56,21 @@ The source of truth is `proto/antiplagiarism/analysis/v1/analysis.proto`. Buf va
 
 The analyzer never receives database credentials and never writes durable run state directly. It reads source bundles by opaque object key, streams progress/results to the orchestrator, and may write artifacts only through the S3-compatible storage contract.
 
+`AnalysisRequest.source_bundle_object_keys` carries two or more per-submission bundles for a
+batch comparison. The singular `source_bundle_object_key` remains a compatibility field for
+older clients, but cannot form a valid comparison on its own. A coarse-grained algorithm job
+contains exactly one `AlgorithmConfiguration`; the orchestrator creates separate durable jobs
+when a run enables several algorithms. `result_object_prefix` is an opaque, orchestrator-owned
+prefix. The analyzer appends a deterministic content identity and never embeds user-controlled
+names in a key.
+
+Source bundles are gzip-compressed JSON with `formatVersion: 1`, a stable submission key, and
+files containing path, encoding, content, and SHA-256 checksum. Analysis artifacts are
+gzip-compressed JSON and include schema, analyzer, parser, normalization, algorithm, and
+representation versions. The analyzer verifies each file checksum before parsing. Object bytes
+remain authoritative in MinIO; the orchestrator stores artifact metadata, checksum, and the
+queryable `ComparisonResult` projection in PostgreSQL after receiving the final stream event.
+
 ## SSE event contract
 
 The endpoint uses `Content-Type: text/event-stream`, disables proxy buffering, and sends these event kinds: `snapshot`, `run.status`, `job.status`, `progress`, `result.available`, `run.completed`, `run.failed`, and `heartbeat`.
