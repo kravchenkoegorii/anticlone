@@ -27,4 +27,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       throw new Error(`Unexpected Redis ping response: ${response}`);
     }
   }
+
+  async publish(channel: string, message: string): Promise<void> {
+    await this.client.publish(channel, message);
+  }
 }

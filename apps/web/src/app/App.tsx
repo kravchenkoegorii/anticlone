@@ -11,6 +11,7 @@ import {
   type User,
 } from './api.js';
 import { UploadDialog } from './UploadDialog.js';
+import { AnalysisDialog } from './AnalysisDialog.js';
 
 const languages: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVASCRIPT', label: 'JavaScript' },
@@ -282,6 +283,7 @@ function CoursePage({ user }: { user: User }) {
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
   const [uploadAssignment, setUploadAssignment] = useState<Assignment>();
+  const [analysisAssignment, setAnalysisAssignment] = useState<Assignment>();
   const course = useQuery({
     queryKey: ['course', courseId],
     queryFn: () => api<Course>(`/courses/${courseId}`),
@@ -417,6 +419,12 @@ function CoursePage({ user }: { user: User }) {
           onClose={() => setUploadAssignment(undefined)}
         />
       )}
+      {analysisAssignment !== undefined && (
+        <AnalysisDialog
+          assignment={analysisAssignment}
+          onClose={() => setAnalysisAssignment(undefined)}
+        />
+      )}
       <section className="section">
         <div className="section-title">
           <div>
@@ -450,6 +458,12 @@ function CoursePage({ user }: { user: User }) {
                 <div className="assignment-action">
                   <span className="status-pill">Ready for upload</span>
                   <button onClick={() => setUploadAssignment(assignment)}>Upload ZIP</button>
+                  <button
+                    className="primary-button compact"
+                    onClick={() => setAnalysisAssignment(assignment)}
+                  >
+                    Analyze
+                  </button>
                 </div>
               </article>
             ))}

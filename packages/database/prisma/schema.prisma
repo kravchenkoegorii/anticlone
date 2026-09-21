@@ -296,6 +296,7 @@ model AnalysisRun {
   status                  AnalysisStatus            @default(QUEUED)
   configuration           Json
   progress                Int                       @default(0)
+  nextEventSequence       BigInt                    @default(1)
   startedAt               DateTime?
   completedAt             DateTime?
   assignment              Assignment                @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -347,12 +348,18 @@ model AlgorithmJob {
   algorithm            String
   algorithmVersion     String
   status               JobStatus   @default(QUEUED)
+  progress             Int         @default(0)
   attempt              Int         @default(0)
   maxAttempts          Int         @default(3)
   requestId            String      @unique @db.Uuid
   parameters           Json
   parserVersion        String?
   normalizationVersion String?
+  workerId             String?
+  durationMs           Int?
+  resultObjectKey      String?
+  resultChecksum       String?
+  resultSizeBytes      BigInt?
   errorCode            String?
   errorMessage         String?
   startedAt            DateTime?

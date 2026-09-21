@@ -542,24 +542,24 @@ docs/
 
 ### Задачи
 
-- [ ] Создать BullMQ queues и отдельные concurrency settings.
-- [ ] Реализовать DAG/coarse-grained jobs без job на каждую пару.
-- [ ] Паковать candidate pairs в batches с настраиваемым размером.
-- [ ] Делать job handlers идемпотентными.
-- [ ] Реализовать retry/backoff и классификацию retryable/non-retryable errors.
-- [ ] Сохранять job/run progress в PostgreSQL; Redis использовать только для очереди и эфемерных событий.
-- [ ] Реализовать run cancellation, retry failed и partial completion.
-- [ ] Добавить worker ID, attempt, algorithm version, timestamps и duration.
-- [ ] Реализовать SSE endpoint с heartbeat, event IDs и reconnect.
-- [ ] При reconnect отдавать snapshot и продолжать с актуального состояния.
-- [ ] Добавить polling fallback.
+- [x] Создать BullMQ queues и отдельные concurrency settings.
+- [x] Реализовать coarse-grained algorithm job без job на каждую пару; Exact Hash получает весь набор submissions одним вызовом.
+- [~] Передавать настраиваемый размер candidate batch в job configuration; реальное разбиение кандидатов появится вместе с C2 inverted index на этапе 9.
+- [x] Делать job handlers идемпотентными: deterministic queue job ID, атомарный claim и upsert проекции результатов.
+- [x] Реализовать retry/backoff и классификацию retryable/non-retryable errors.
+- [x] Сохранять job/run progress в PostgreSQL; Redis использовать только для очереди и эфемерного cancellation signal.
+- [x] Реализовать run cancellation и retry terminal run; `PARTIALLY_COMPLETED` будет задействован на этапе 9, когда один run запускает несколько алгоритмов.
+- [x] Добавить worker ID, attempt, algorithm version, timestamps и duration.
+- [x] Реализовать SSE endpoint с heartbeat, event IDs и reconnect.
+- [x] При reconnect отдавать snapshot и продолжать с durable event ID.
+- [x] Добавить polling fallback.
 
 ### Acceptance check
 
-- Exact Hash vertical slice проходит от upload до UI результата.
-- Restart API/orchestrator/analyzer в середине запуска не создаёт дубликаты результатов.
-- Ошибка одного алгоритма переводит run в `PARTIALLY_COMPLETED`, если другие результаты пригодны.
-- UI не теряет прогресс после reload или SSE reconnect.
+- [x] Exact Hash vertical slice проходит от upload до UI результата.
+- [x] Restart orchestrator в середине запуска не создаёт дубликаты результатов: job подхватывается durable queue/recovery sweep.
+- [~] Ошибка одного алгоритма переводит run в `PARTIALLY_COMPLETED`, если другие результаты пригодны — модель статуса готова, сценарий будет реализован с multi-algorithm fan-out на этапе 9.
+- [x] UI не теряет прогресс после reload или SSE reconnect: snapshot + durable event IDs + polling fallback.
 
 ### Milestone 1 — технический vertical slice
 

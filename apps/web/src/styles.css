@@ -805,6 +805,58 @@ textarea:focus {
   color: #4c6655;
   font-size: 13px;
 }
+.analysis-modal {
+  width: min(760px, calc(100vw - 32px));
+}
+.analysis-start,
+.analysis-run {
+  display: grid;
+  gap: 18px;
+}
+.analysis-status,
+.analysis-job,
+.analysis-results article {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fafbf8;
+}
+.analysis-status > div:first-child,
+.analysis-job > div,
+.analysis-results article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.analysis-status > small,
+.analysis-job small,
+.analysis-results p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.analysis-results {
+  display: grid;
+  gap: 10px;
+}
+.analysis-results article {
+  display: grid;
+  gap: 8px;
+}
+.analysis-results article span {
+  font-family: Manrope, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+}
+.status-completed {
+  background: #e2f3e7;
+  color: #285c39;
+}
+.status-failed,
+.status-canceled {
+  background: #f8e8e6;
+  color: var(--danger);
+}
 .loading-screen {
   min-height: 100vh;
   display: grid;

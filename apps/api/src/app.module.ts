@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 
 import { ApiThrottlerGuard } from './auth/api-throttler.guard.js';
+import { AnalysisModule } from './analysis/analysis.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { environmentSchema } from './config/environment.schema.js';
 import { CourseModule } from './courses/course.module.js';
@@ -25,6 +26,7 @@ import { UploadModule } from './uploads/upload.module.js';
     CourseModule,
     UploadModule,
     IngestionModule,
+    AnalysisModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ApiThrottlerGuard }],
 })

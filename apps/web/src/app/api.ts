@@ -26,6 +26,43 @@ export interface Assignment {
   updatedAt: string;
 }
 
+export interface AnalysisRun {
+  id: string;
+  assignmentId: string;
+  status: 'QUEUED' | 'RUNNING' | 'PARTIALLY_COMPLETED' | 'COMPLETED' | 'FAILED' | 'CANCELED';
+  progress: number;
+  retryOfRunId: string | null;
+  jobs: AnalysisJob[];
+  results: ComparisonResult[];
+}
+
+export interface AnalysisJob {
+  id: string;
+  algorithm: string;
+  status: string;
+  progress: number;
+  attempt: number;
+  workerId: string | null;
+  durationMs: number | null;
+  errorCode: string | null;
+}
+
+export interface ComparisonResult {
+  id: string;
+  overallScore: number;
+  algorithmScores: Record<string, number>;
+  fragments: {
+    id: string;
+    algorithm: string;
+    leftFilePath: string;
+    rightFilePath: string;
+    leftStartLine: number;
+    leftEndLine: number;
+    rightStartLine: number;
+    rightEndLine: number;
+  }[];
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

@@ -20,9 +20,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 FROM dependencies AS development
 
 COPY apps/orchestrator apps/orchestrator
+COPY packages/contracts packages/contracts
 COPY packages/database packages/database
 COPY packages/domain packages/domain
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
+    pnpm --filter @antiplagiarism/contracts build && \
     pnpm --filter @antiplagiarism/database build && \
     pnpm --filter @antiplagiarism/domain build
 
@@ -31,9 +33,11 @@ CMD ["pnpm", "--filter", "@antiplagiarism/orchestrator", "dev"]
 FROM dependencies AS build
 
 COPY apps/orchestrator apps/orchestrator
+COPY packages/contracts packages/contracts
 COPY packages/database packages/database
 COPY packages/domain packages/domain
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
+    pnpm --filter @antiplagiarism/contracts build && \
     pnpm --filter @antiplagiarism/database build && \
     pnpm --filter @antiplagiarism/domain build && \
     pnpm --filter @antiplagiarism/orchestrator build
@@ -50,6 +54,9 @@ COPY --from=build /workspace/node_modules ./node_modules
 COPY --from=build /workspace/apps/orchestrator/node_modules ./apps/orchestrator/node_modules
 COPY --from=build /workspace/apps/orchestrator/package.json ./apps/orchestrator/package.json
 COPY --from=build /workspace/apps/orchestrator/dist ./apps/orchestrator/dist
+COPY --from=build /workspace/packages/contracts/package.json ./packages/contracts/package.json
+COPY --from=build /workspace/packages/contracts/dist ./packages/contracts/dist
+COPY --from=build /workspace/packages/contracts/node_modules ./packages/contracts/node_modules
 COPY --from=build /workspace/packages/database/node_modules ./packages/database/node_modules
 COPY --from=build /workspace/packages/database/package.json ./packages/database/package.json
 COPY --from=build /workspace/packages/database/dist ./packages/database/dist

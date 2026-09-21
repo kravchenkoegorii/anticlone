@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { AuthModule } from '../auth/auth.module.js';
+import { AnalysisController } from './analysis.controller.js';
+import { ANALYSIS_QUEUE, createAnalysisQueue } from './analysis.queue.js';
+import { AnalysisService } from './analysis.service.js';
+
+@Module({
+  imports: [AuthModule],
+  controllers: [AnalysisController],
+  providers: [
+    AnalysisService,
+    {
+      provide: ANALYSIS_QUEUE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        createAnalysisQueue(
+          config.getOrThrow<string>('REDIS_URL'),
+          config.getOrThrow<string>('ANALYSIS_QUEUE_NAME'),
+        ),
+    },
+  ],
+})
+export class AnalysisModule {}
