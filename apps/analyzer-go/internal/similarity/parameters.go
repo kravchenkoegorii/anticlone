@@ -18,6 +18,7 @@ func ParametersFromMap(values map[string]string) (Parameters, error) {
 		"lcsMaxTokens":        &parameters.LCSMaxTokens,
 		"astNgramSize":        &parameters.ASTNgramSize,
 		"treeEditMaxNodes":    &parameters.TreeEditMaxNodes,
+		"levenshteinMaxRunes": &parameters.LevenshteinMaxRunes,
 	}
 	for key, target := range bindings {
 		raw, exists := values[key]

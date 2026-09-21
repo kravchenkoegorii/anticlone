@@ -44,6 +44,7 @@ const algorithmDefaults = {
   lcsMaxTokens: 600,
   astNgramSize: 3,
   treeEditMaxNodes: 500,
+  levenshteinMaxRunes: 2000,
 } as const;
 
 function algorithmVersion(algorithm: (typeof algorithms)[number]): string {

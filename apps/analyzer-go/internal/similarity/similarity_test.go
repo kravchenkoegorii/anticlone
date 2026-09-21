@@ -92,6 +92,16 @@ func TestInvalidParameterIsRejected(t *testing.T) {
 	}
 }
 
+func TestLevenshteinBaselineDetectsSmallTextEdit(t *testing.T) {
+	t.Parallel()
+	left := document("alice", "return total + tax", nil, nil)
+	right := document("bob", "return total - tax", nil, nil)
+	comparison, err := Compare(Levenshtein, left, right)
+	if err != nil || comparison.Score <= 0.9 || comparison.Score >= 1 {
+		t.Fatalf("comparison = %#v, %v", comparison, err)
+	}
+}
+
 func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
 	t.Parallel()
 	left := Document{SubmissionKey: "alice", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-left.ts", Text: "left", Lines: 1}}}

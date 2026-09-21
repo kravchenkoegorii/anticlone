@@ -91,6 +91,7 @@ const (
 	AlgorithmId_ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE AlgorithmId = 6
 	AlgorithmId_ALGORITHM_ID_AST_SUBTREE                AlgorithmId = 7
 	AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE         AlgorithmId = 8
+	AlgorithmId_ALGORITHM_ID_LEVENSHTEIN                AlgorithmId = 9
 )
 
 // Enum value maps for AlgorithmId.
@@ -105,6 +106,7 @@ var (
 		6: "ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE",
 		7: "ALGORITHM_ID_AST_SUBTREE",
 		8: "ALGORITHM_ID_TREE_EDIT_DISTANCE",
+		9: "ALGORITHM_ID_LEVENSHTEIN",
 	}
 	AlgorithmId_value = map[string]int32{
 		"ALGORITHM_ID_UNSPECIFIED":                0,
@@ -116,6 +118,7 @@ var (
 		"ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE": 6,
 		"ALGORITHM_ID_AST_SUBTREE":                7,
 		"ALGORITHM_ID_TREE_EDIT_DISTANCE":         8,
+		"ALGORITHM_ID_LEVENSHTEIN":                9,
 	}
 )
 
@@ -782,7 +785,7 @@ const file_antiplagiarism_analysis_v1_analysis_proto_rawDesc = "" +
 	"\x1fPROGRAMMING_LANGUAGE_TYPESCRIPT\x10\x02\x12\x1f\n" +
 	"\x1bPROGRAMMING_LANGUAGE_PYTHON\x10\x03\x12\x1d\n" +
 	"\x19PROGRAMMING_LANGUAGE_JAVA\x10\x04\x12\x1b\n" +
-	"\x17PROGRAMMING_LANGUAGE_GO\x10\x05*\xcb\x02\n" +
+	"\x17PROGRAMMING_LANGUAGE_GO\x10\x05*\xe9\x02\n" +
 	"\vAlgorithmId\x12\x1c\n" +
 	"\x18ALGORITHM_ID_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ALGORITHM_ID_EXACT_HASH\x10\x01\x12(\n" +
@@ -792,7 +795,8 @@ const file_antiplagiarism_analysis_v1_analysis_proto_rawDesc = "" +
 	"!ALGORITHM_ID_GREEDY_STRING_TILING\x10\x05\x12+\n" +
 	"'ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE\x10\x06\x12\x1c\n" +
 	"\x18ALGORITHM_ID_AST_SUBTREE\x10\a\x12#\n" +
-	"\x1fALGORITHM_ID_TREE_EDIT_DISTANCE\x10\b*\xbd\x02\n" +
+	"\x1fALGORITHM_ID_TREE_EDIT_DISTANCE\x10\b\x12\x1c\n" +
+	"\x18ALGORITHM_ID_LEVENSHTEIN\x10\t*\xbd\x02\n" +
 	"\rAnalysisStage\x12\x1e\n" +
 	"\x1aANALYSIS_STAGE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19ANALYSIS_STAGE_VALIDATING\x10\x01\x12\x1a\n" +

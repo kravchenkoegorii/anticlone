@@ -24,6 +24,7 @@ const (
 	LCS                   = "longest-common-subsequence"
 	ASTSubtree            = "ast-subtree"
 	TreeEditDistance      = "tree-edit-distance"
+	Levenshtein           = "levenshtein"
 )
 
 type Parameters struct {
@@ -35,6 +36,7 @@ type Parameters struct {
 	LCSMaxTokens        int `json:"lcsMaxTokens"`
 	ASTNgramSize        int `json:"astNgramSize"`
 	TreeEditMaxNodes    int `json:"treeEditMaxNodes"`
+	LevenshteinMaxRunes int `json:"levenshteinMaxRunes"`
 }
 
 func DefaultParameters() Parameters {
@@ -43,6 +45,7 @@ func DefaultParameters() Parameters {
 		WinnowingGramSize: 5, WinnowingWindowSize: 4,
 		MinimumTileLength: 4, LCSMaxTokens: 600,
 		ASTNgramSize: 3, TreeEditMaxNodes: 500,
+		LevenshteinMaxRunes: 2_000,
 	}
 }
 
@@ -55,6 +58,7 @@ var Algorithms = []string{
 	LCS,
 	ASTSubtree,
 	TreeEditDistance,
+	Levenshtein,
 }
 
 func Version(algorithm string) string {
@@ -165,6 +169,8 @@ func CompareWithParameters(algorithm string, left, right Document, parameters Pa
 		score = jaccard(tokenNgrams(left.Syntax, parameters.ASTNgramSize), tokenNgrams(right.Syntax, parameters.ASTNgramSize))
 	case TreeEditDistance:
 		score = editSimilarity(left.Syntax, right.Syntax, parameters.TreeEditMaxNodes)
+	case Levenshtein:
+		score = editSimilarity(runeStrings(left.Text), runeStrings(right.Text), parameters.LevenshteinMaxRunes)
 	default:
 		return comparison, errors.New("unsupported comparison algorithm")
 	}
@@ -173,6 +179,15 @@ func CompareWithParameters(algorithm string, left, right Document, parameters Pa
 		comparison.Evidence = wholeFileEvidence(left, right)
 	}
 	return comparison, nil
+}
+
+func runeStrings(value string) []string {
+	runes := []rune(value)
+	result := make([]string, len(runes))
+	for index, item := range runes {
+		result[index] = string(item)
+	}
+	return result
 }
 
 // CompareScoped compares a project as a whole or corresponding files. File

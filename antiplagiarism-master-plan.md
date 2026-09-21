@@ -592,7 +592,7 @@ docs/
 - [x] A6 LCS с size limit 600 tokens.
 - [x] A7 AST Subtree Similarity по последовательностям Tree-sitter node kinds.
 - [x] A8 Tree Edit Distance (Levenshtein approximation над AST node kinds) с size limit 500 nodes.
-- [ ] Реализовать Levenshtein как дополнительный исследовательский baseline, не уменьшая обязательную восьмёрку.
+- [x] Реализовать Levenshtein как дополнительный исследовательский baseline, не уменьшая обязательную восьмёрку.
 
 ### Candidate generation
 

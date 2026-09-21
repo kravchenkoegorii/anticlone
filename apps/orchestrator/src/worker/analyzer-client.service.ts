@@ -133,6 +133,8 @@ export function mapAlgorithm(value: string): AlgorithmId {
       return AlgorithmId.AST_SUBTREE;
     case 'TREE_EDIT_DISTANCE':
       return AlgorithmId.TREE_EDIT_DISTANCE;
+    case 'LEVENSHTEIN':
+      return AlgorithmId.LEVENSHTEIN;
     default:
       return AlgorithmId.UNSPECIFIED;
   }

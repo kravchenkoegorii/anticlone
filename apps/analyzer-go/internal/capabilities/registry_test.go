@@ -9,7 +9,7 @@ func TestDefaultRegistry(t *testing.T) {
 		t.Fatalf("languages count = %d, want %d", got, want)
 	}
 
-	if got, want := len(registry.Algorithms), 8; got != want {
+	if got, want := len(registry.Algorithms), 9; got != want {
 		t.Fatalf("algorithms count = %d, want %d", got, want)
 	}
 }

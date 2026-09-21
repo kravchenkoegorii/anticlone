@@ -29,6 +29,7 @@ describe('mapAlgorithm', () => {
     ['LONGEST_COMMON_SUBSEQUENCE'],
     ['AST_SUBTREE'],
     ['TREE_EDIT_DISTANCE'],
+    ['LEVENSHTEIN'],
   ])('maps %s to a concrete protobuf algorithm', (input) => {
     expect(mapAlgorithm(input)).not.toBe(0);
   });

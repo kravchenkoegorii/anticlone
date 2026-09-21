@@ -89,6 +89,7 @@ func (service *Analysis) GetCapabilities(context.Context, *analysisv1.GetCapabil
 			analysisv1.AlgorithmId_ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE,
 			analysisv1.AlgorithmId_ALGORITHM_ID_AST_SUBTREE,
 			analysisv1.AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE,
+			analysisv1.AlgorithmId_ALGORITHM_ID_LEVENSHTEIN,
 		},
 		AnalyzerVersion: AnalyzerVersion,
 	}, nil
@@ -380,6 +381,8 @@ func mapAlgorithm(value analysisv1.AlgorithmId) (string, bool) {
 		return similarity.ASTSubtree, true
 	case analysisv1.AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE:
 		return similarity.TreeEditDistance, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_LEVENSHTEIN:
+		return similarity.Levenshtein, true
 	default:
 		return "", false
 	}

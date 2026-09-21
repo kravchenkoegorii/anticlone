@@ -17,6 +17,7 @@ func DefaultRegistry() Registry {
 			"lcs",
 			"ast-subtree-vector",
 			"tree-edit-distance",
+			"levenshtein",
 		},
 	}
 }

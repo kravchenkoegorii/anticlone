@@ -57,7 +57,7 @@ func TestGetCapabilitiesReturnsSupportedMatrix(t *testing.T) {
 	if got, want := len(response.GetLanguages()), 5; got != want {
 		t.Fatalf("languages count = %d, want %d", got, want)
 	}
-	if got, want := len(response.GetAlgorithms()), 8; got != want {
+	if got, want := len(response.GetAlgorithms()), 9; got != want {
 		t.Fatalf("algorithms count = %d, want %d", got, want)
 	}
 	if response.GetAnalyzerVersion() == "" {
@@ -205,6 +205,7 @@ func TestRunAnalysisExecutesEveryAdvertisedAlgorithm(t *testing.T) {
 		analysisv1.AlgorithmId_ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE,
 		analysisv1.AlgorithmId_ALGORITHM_ID_AST_SUBTREE,
 		analysisv1.AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE,
+		analysisv1.AlgorithmId_ALGORITHM_ID_LEVENSHTEIN,
 	}
 	for index, algorithm := range algorithms {
 		service := NewAnalysis(store)
