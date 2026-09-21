@@ -150,6 +150,7 @@ func CompareWithParameters(algorithm string, left, right Document, parameters Pa
 		Evidence: []exacthash.Evidence{},
 	}
 	var score float64
+	var evidence []exacthash.Evidence
 	switch algorithm {
 	case ExactHash:
 		if left.Text == right.Text {
@@ -162,7 +163,9 @@ func CompareWithParameters(algorithm string, left, right Document, parameters Pa
 	case Winnowing:
 		score = jaccard(fingerprints(left.Tokens, parameters.WinnowingGramSize, parameters.WinnowingWindowSize), fingerprints(right.Tokens, parameters.WinnowingGramSize, parameters.WinnowingWindowSize))
 	case GreedyStringTiling:
-		score = greedyStringTiling(left.Tokens, right.Tokens, parameters.MinimumTileLength)
+		var tiles []tile
+		score, tiles = greedyStringTiling(left.Tokens, right.Tokens, parameters.MinimumTileLength)
+		evidence = tileEvidence(left, right, tiles)
 	case LCS:
 		score = lcsSimilarity(left.Tokens, right.Tokens, parameters.LCSMaxTokens)
 	case ASTSubtree:
@@ -175,7 +178,9 @@ func CompareWithParameters(algorithm string, left, right Document, parameters Pa
 		return comparison, errors.New("unsupported comparison algorithm")
 	}
 	comparison.Score = clamp(score)
-	if comparison.Score > 0 {
+	if len(evidence) > 0 {
+		comparison.Evidence = evidence
+	} else if comparison.Score > 0 {
 		comparison.Evidence = wholeFileEvidence(left, right)
 	}
 	return comparison, nil
@@ -325,13 +330,31 @@ func matchingLineEvidence(left, right File) []exacthash.Evidence {
 				length++
 			}
 			if length > 0 {
-				result = append(result, exacthash.Evidence{LeftPath: left.Path, RightPath: right.Path, StartLine: leftIndex + 1, EndLine: leftIndex + length, RightStartLine: rightIndex + 1, RightEndLine: rightIndex + length})
+				leftPrefix, rightPrefix := strings.Join(leftLines[:leftIndex], "\n"), strings.Join(rightLines[:rightIndex], "\n")
+				leftFragment, rightFragment := strings.Join(leftLines[leftIndex:leftIndex+length], "\n"), strings.Join(rightLines[rightIndex:rightIndex+length], "\n")
+				leftOffset, rightOffset := prefixOffset(leftPrefix), prefixOffset(rightPrefix)
+				result = append(result, exacthash.Evidence{
+					LeftPath: left.Path, RightPath: right.Path,
+					StartLine: leftIndex + 1, EndLine: leftIndex + length,
+					RightStartLine: rightIndex + 1, RightEndLine: rightIndex + length,
+					LeftStartOffset: leftOffset, LeftEndOffset: leftOffset + len(leftFragment),
+					RightStartOffset: rightOffset, RightEndOffset: rightOffset + len(rightFragment),
+					LeftStartToken: len(strings.Fields(leftPrefix)), RightStartToken: len(strings.Fields(rightPrefix)),
+					TokenLength: min(len(strings.Fields(leftFragment)), len(strings.Fields(rightFragment))),
+				})
 				leftIndex += length - 1
 				break
 			}
 		}
 	}
 	return result
+}
+
+func prefixOffset(prefix string) int {
+	if prefix == "" {
+		return 0
+	}
+	return len(prefix) + 1
 }
 
 func charNgrams(value string, size int) map[string]struct{} {
@@ -418,17 +441,19 @@ func fingerprintValue(value string) uint64 {
 	return binary.BigEndian.Uint64(digest[:8])
 }
 
-func greedyStringTiling(left, right []string, minimumTile int) float64 {
+type tile struct{ left, right, length int }
+
+func greedyStringTiling(left, right []string, minimumTile int) (float64, []tile) {
 	left, right = limit(left, 1_200), limit(right, 1_200)
 	if len(left) == 0 && len(right) == 0 {
-		return 1
+		return 1, nil
 	}
 	usedLeft, usedRight := make([]bool, len(left)), make([]bool, len(right))
 	covered := 0
+	accepted := make([]tile, 0)
 	for {
 		bestLength := minimumTile - 1
-		type match struct{ left, right, length int }
-		matches := make([]match, 0)
+		matches := make([]tile, 0)
 		for leftIndex := range left {
 			if usedLeft[leftIndex] {
 				continue
@@ -444,9 +469,9 @@ func greedyStringTiling(left, right []string, minimumTile int) float64 {
 					length++
 				}
 				if length > bestLength {
-					bestLength, matches = length, []match{{leftIndex, rightIndex, length}}
+					bestLength, matches = length, []tile{{leftIndex, rightIndex, length}}
 				} else if length == bestLength && length >= minimumTile {
-					matches = append(matches, match{leftIndex, rightIndex, length})
+					matches = append(matches, tile{leftIndex, rightIndex, length})
 				}
 			}
 		}
@@ -468,9 +493,26 @@ func greedyStringTiling(left, right []string, minimumTile int) float64 {
 				usedLeft[found.left+offset], usedRight[found.right+offset] = true, true
 			}
 			covered += found.length
+			accepted = append(accepted, found)
 		}
 	}
-	return float64(covered) / float64(max(len(left), len(right)))
+	return float64(covered) / float64(max(len(left), len(right))), accepted
+}
+
+func tileEvidence(left, right Document, tiles []tile) []exacthash.Evidence {
+	if len(left.Files) == 0 || len(right.Files) == 0 {
+		return nil
+	}
+	result := make([]exacthash.Evidence, 0, len(tiles))
+	for _, found := range tiles {
+		result = append(result, exacthash.Evidence{
+			LeftPath: left.Files[0].Path, RightPath: right.Files[0].Path,
+			StartLine: 1, EndLine: max(1, left.Files[0].Lines),
+			RightStartLine: 1, RightEndLine: max(1, right.Files[0].Lines),
+			LeftStartToken: found.left, RightStartToken: found.right, TokenLength: found.length,
+		})
+	}
+	return result
 }
 
 func lcsSimilarity(left, right []string, limitSize int) float64 {

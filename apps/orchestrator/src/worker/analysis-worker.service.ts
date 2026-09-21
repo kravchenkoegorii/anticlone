@@ -338,12 +338,12 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         comparisonResultId: result.id,
         algorithm,
         algorithmVersion: artifact.algorithmVersion,
-        parameters: { representation: artifact.representation },
+        parameters: { ...artifact.parameters, representation: artifact.representation },
         score: comparison.score,
       },
       update: {
         algorithmVersion: artifact.algorithmVersion,
-        parameters: { representation: artifact.representation },
+        parameters: { ...artifact.parameters, representation: artifact.representation },
         score: comparison.score,
       },
     });
@@ -362,7 +362,16 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
           rightStartLine: evidence.rightStartLine ?? evidence.startLine,
           rightEndLine: evidence.rightEndLine ?? evidence.endLine,
           score: comparison.score,
-          evidence: { representation: artifact.representation },
+          evidence: {
+            representation: artifact.representation,
+            leftStartOffset: evidence.leftStartOffset,
+            leftEndOffset: evidence.leftEndOffset,
+            rightStartOffset: evidence.rightStartOffset,
+            rightEndOffset: evidence.rightEndOffset,
+            leftStartToken: evidence.leftStartToken,
+            rightStartToken: evidence.rightStartToken,
+            tokenLength: evidence.tokenLength,
+          },
         })),
       });
     }

@@ -603,7 +603,7 @@ docs/
 
 ### Evidence и корректность
 
-- [~] Возвращать независимые left/right file/line coordinates matched fragments; точные token offsets и tile coordinates — следующий шаг улучшения evidence.
+- [x] Возвращать независимые left/right file/line coordinates matched fragments, character/token offsets и точные token coordinates для Greedy String Tiling.
 - [x] Хранить per-algorithm scores отдельно от overall score.
 - [x] Создать golden fixtures для Type 1, Type 2 и локальных Type 3 изменений.
 - [x] Добавить property tests для symmetry, bounds и determinism.

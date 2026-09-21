@@ -175,6 +175,23 @@ func TestEvidenceKeepsIndependentLineCoordinates(t *testing.T) {
 	if evidence.StartLine != 2 || evidence.EndLine != 2 || evidence.RightStartLine != 3 || evidence.RightEndLine != 3 {
 		t.Fatalf("evidence = %#v", evidence)
 	}
+	if evidence.LeftStartOffset != 6 || evidence.RightStartOffset != 13 || evidence.TokenLength != 1 {
+		t.Fatalf("offset evidence = %#v", evidence)
+	}
+}
+
+func TestGreedyStringTilingReturnsExactTokenCoordinates(t *testing.T) {
+	t.Parallel()
+	left := document("alice", "prefix a b c d suffix", []string{"prefix", "a", "b", "c", "d", "suffix"}, nil)
+	right := document("bob", "other a b c d ending", []string{"other", "a", "b", "c", "d", "ending"}, nil)
+	comparison, err := Compare(GreedyStringTiling, left, right)
+	if err != nil || len(comparison.Evidence) != 1 {
+		t.Fatalf("comparison = %#v, %v", comparison, err)
+	}
+	evidence := comparison.Evidence[0]
+	if evidence.LeftStartToken != 1 || evidence.RightStartToken != 1 || evidence.TokenLength != 4 {
+		t.Fatalf("tile evidence = %#v", evidence)
+	}
 }
 
 func TestFunctionScopeMatchesMovedFunctionAndOffsetsEvidence(t *testing.T) {

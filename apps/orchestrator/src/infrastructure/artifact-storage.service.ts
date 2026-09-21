@@ -27,6 +27,13 @@ export interface AnalysisArtifact {
       endLine: number;
       rightStartLine?: number;
       rightEndLine?: number;
+      leftStartOffset?: number;
+      leftEndOffset?: number;
+      rightStartOffset?: number;
+      rightEndOffset?: number;
+      leftStartToken?: number;
+      rightStartToken?: number;
+      tokenLength?: number;
     }[];
   }[];
 }
