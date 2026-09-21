@@ -597,7 +597,7 @@ docs/
 ### Candidate generation
 
 - [x] C1 All-pairs как точный baseline.
-- [ ] C2 Inverted Fingerprint Index.
+- [x] C2 Inverted Fingerprint Index с deterministic pair order, порогом общих fingerprints, отсечением boilerplate и отдельной candidate-recall metric; all-pairs остаётся default baseline до добавления переключателя стратегии в UI.
 - [ ] Учитывать длину, минимальное число общих fingerprints и очень частый boilerplate.
 - [ ] Измерять candidate recall отдельно от качества comparator.
 
