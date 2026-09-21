@@ -609,7 +609,7 @@ docs/
 - [x] Добавить property tests для symmetry, bounds и determinism.
 - [ ] Проверить пустые, огромные, синтаксически неверные и смешанные проекты.
 - [ ] Проверить исключение starter template и массового boilerplate.
-- [ ] Версионировать defaults и parameters каждого алгоритма.
+- [x] Версионировать defaults и parameters каждого алгоритма; сохранять их в БД, gRPC request и result artifact.
 
 ### Acceptance check
 

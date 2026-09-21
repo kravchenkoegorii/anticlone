@@ -68,6 +68,30 @@ func TestUnsupportedAlgorithmIsRejected(t *testing.T) {
 	}
 }
 
+func TestVersionedParametersCanBeOverridden(t *testing.T) {
+	t.Parallel()
+	parameters, err := ParametersFromMap(map[string]string{"tokenNgramSize": "2", "scope": "project"})
+	if err != nil || parameters.TokenNgramSize != 2 || parameters.LCSMaxTokens != 600 {
+		t.Fatalf("parameters = %#v, %v", parameters, err)
+	}
+	left := document("alice", "", []string{"a", "b", "c"}, nil)
+	right := document("bob", "", []string{"a", "b", "x"}, nil)
+	comparison, err := CompareWithParameters(TokenNgramJaccard, left, right, parameters)
+	if err != nil || comparison.Score != 1.0/3.0 {
+		t.Fatalf("comparison = %#v, %v", comparison, err)
+	}
+	if Version(TokenNgramJaccard) != "token-ngram-jaccard-1.1.0" {
+		t.Fatalf("unexpected algorithm version %q", Version(TokenNgramJaccard))
+	}
+}
+
+func TestInvalidParameterIsRejected(t *testing.T) {
+	t.Parallel()
+	if _, err := ParametersFromMap(map[string]string{"minimumTileLength": "0"}); err == nil {
+		t.Fatal("zero minimum tile length must be rejected")
+	}
+}
+
 func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
 	t.Parallel()
 	left := Document{SubmissionKey: "alice", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-left.ts", Text: "left", Lines: 1}}}

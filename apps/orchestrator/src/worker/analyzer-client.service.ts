@@ -23,6 +23,7 @@ export interface AnalyzerRunRequest {
   algorithm: string;
   representation: string;
   scope: string;
+  parameters: Record<string, string>;
   resultObjectPrefix: string;
 }
 
@@ -58,7 +59,11 @@ export class AnalyzerClientService implements OnModuleDestroy {
       algorithms: [
         create(AlgorithmConfigurationSchema, {
           id: mapAlgorithm(request.algorithm),
-          parameters: { representation: request.representation, scope: request.scope },
+          parameters: {
+            ...request.parameters,
+            representation: request.representation,
+            scope: request.scope,
+          },
         }),
       ],
     });

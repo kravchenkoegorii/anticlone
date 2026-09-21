@@ -35,8 +35,19 @@ const algorithms = [
   'TREE_EDIT_DISTANCE',
 ] as const;
 
+const algorithmDefaults = {
+  characterNgramSize: 5,
+  tokenNgramSize: 5,
+  winnowingGramSize: 5,
+  winnowingWindowSize: 4,
+  minimumTileLength: 4,
+  lcsMaxTokens: 600,
+  astNgramSize: 3,
+  treeEditMaxNodes: 500,
+} as const;
+
 function algorithmVersion(algorithm: (typeof algorithms)[number]): string {
-  return `${algorithm.toLowerCase().replaceAll('_', '-')}-1.0.0`;
+  return `${algorithm.toLowerCase().replaceAll('_', '-')}-1.1.0`;
 }
 
 @Injectable()
@@ -84,7 +95,7 @@ export class AnalysisService implements OnModuleDestroy {
           create: algorithms.map((algorithm) => ({
             algorithm,
             algorithmVersion: algorithmVersion(algorithm),
-            parameters: { representation, scope },
+            parameters: { representation, scope, ...algorithmDefaults },
           })),
         },
         jobs: {
@@ -95,6 +106,7 @@ export class AnalysisService implements OnModuleDestroy {
             parameters: {
               representation,
               scope,
+              ...algorithmDefaults,
               candidateBatchSize: this.config.getOrThrow<number>('ANALYSIS_CANDIDATE_BATCH_SIZE'),
             },
           })),

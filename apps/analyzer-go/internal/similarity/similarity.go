@@ -26,6 +26,26 @@ const (
 	TreeEditDistance      = "tree-edit-distance"
 )
 
+type Parameters struct {
+	CharacterNgramSize  int `json:"characterNgramSize"`
+	TokenNgramSize      int `json:"tokenNgramSize"`
+	WinnowingGramSize   int `json:"winnowingGramSize"`
+	WinnowingWindowSize int `json:"winnowingWindowSize"`
+	MinimumTileLength   int `json:"minimumTileLength"`
+	LCSMaxTokens        int `json:"lcsMaxTokens"`
+	ASTNgramSize        int `json:"astNgramSize"`
+	TreeEditMaxNodes    int `json:"treeEditMaxNodes"`
+}
+
+func DefaultParameters() Parameters {
+	return Parameters{
+		CharacterNgramSize: 5, TokenNgramSize: 5,
+		WinnowingGramSize: 5, WinnowingWindowSize: 4,
+		MinimumTileLength: 4, LCSMaxTokens: 600,
+		ASTNgramSize: 3, TreeEditMaxNodes: 500,
+	}
+}
+
 var Algorithms = []string{
 	ExactHash,
 	CharacterNgramJaccard,
@@ -38,7 +58,7 @@ var Algorithms = []string{
 }
 
 func Version(algorithm string) string {
-	return algorithm + "-1.0.0"
+	return algorithm + "-1.1.0"
 }
 
 type File struct {
@@ -117,6 +137,10 @@ func Prepare(adapter language.Adapter, bundle storage.SourceBundle, representati
 }
 
 func Compare(algorithm string, left, right Document) (exacthash.Comparison, error) {
+	return CompareWithParameters(algorithm, left, right, DefaultParameters())
+}
+
+func CompareWithParameters(algorithm string, left, right Document, parameters Parameters) (exacthash.Comparison, error) {
 	comparison := exacthash.Comparison{
 		LeftSubmissionKey: left.SubmissionKey, RightSubmissionKey: right.SubmissionKey,
 		Evidence: []exacthash.Evidence{},
@@ -128,19 +152,19 @@ func Compare(algorithm string, left, right Document) (exacthash.Comparison, erro
 			score = 1
 		}
 	case CharacterNgramJaccard:
-		score = jaccard(charNgrams(left.Text, 5), charNgrams(right.Text, 5))
+		score = jaccard(charNgrams(left.Text, parameters.CharacterNgramSize), charNgrams(right.Text, parameters.CharacterNgramSize))
 	case TokenNgramJaccard:
-		score = jaccard(tokenNgrams(left.Tokens, 5), tokenNgrams(right.Tokens, 5))
+		score = jaccard(tokenNgrams(left.Tokens, parameters.TokenNgramSize), tokenNgrams(right.Tokens, parameters.TokenNgramSize))
 	case Winnowing:
-		score = jaccard(fingerprints(left.Tokens, 5, 4), fingerprints(right.Tokens, 5, 4))
+		score = jaccard(fingerprints(left.Tokens, parameters.WinnowingGramSize, parameters.WinnowingWindowSize), fingerprints(right.Tokens, parameters.WinnowingGramSize, parameters.WinnowingWindowSize))
 	case GreedyStringTiling:
-		score = greedyStringTiling(left.Tokens, right.Tokens, 4)
+		score = greedyStringTiling(left.Tokens, right.Tokens, parameters.MinimumTileLength)
 	case LCS:
-		score = lcsSimilarity(left.Tokens, right.Tokens, 600)
+		score = lcsSimilarity(left.Tokens, right.Tokens, parameters.LCSMaxTokens)
 	case ASTSubtree:
-		score = jaccard(tokenNgrams(left.Syntax, 3), tokenNgrams(right.Syntax, 3))
+		score = jaccard(tokenNgrams(left.Syntax, parameters.ASTNgramSize), tokenNgrams(right.Syntax, parameters.ASTNgramSize))
 	case TreeEditDistance:
-		score = editSimilarity(left.Syntax, right.Syntax, 500)
+		score = editSimilarity(left.Syntax, right.Syntax, parameters.TreeEditMaxNodes)
 	default:
 		return comparison, errors.New("unsupported comparison algorithm")
 	}
@@ -155,11 +179,15 @@ func Compare(algorithm string, left, right Document) (exacthash.Comparison, erro
 // scope averages comparable files by their normalized size and retains only
 // evidence for files that actually contributed to the score.
 func CompareScoped(algorithm string, left, right Document, scope string) (exacthash.Comparison, error) {
+	return CompareScopedWithParameters(algorithm, left, right, scope, DefaultParameters())
+}
+
+func CompareScopedWithParameters(algorithm string, left, right Document, scope string, parameters Parameters) (exacthash.Comparison, error) {
 	if scope == "" || scope == "project" {
-		return Compare(algorithm, left, right)
+		return CompareWithParameters(algorithm, left, right, parameters)
 	}
 	if scope == "function" {
-		return compareFunctions(algorithm, left, right)
+		return compareFunctions(algorithm, left, right, parameters)
 	}
 	if scope != "file" {
 		return exacthash.Comparison{}, errors.New("unsupported comparison scope")
@@ -175,7 +203,7 @@ func CompareScoped(algorithm string, left, right Document, scope string) (exacth
 		if !found {
 			continue
 		}
-		comparison, err := Compare(algorithm, Document{SubmissionKey: left.SubmissionKey, Text: leftFile.Text, Tokens: strings.Fields(leftFile.Text), Syntax: left.Syntax, Files: []File{leftFile}}, Document{SubmissionKey: right.SubmissionKey, Text: rightFile.Text, Tokens: strings.Fields(rightFile.Text), Syntax: right.Syntax, Files: []File{rightFile}})
+		comparison, err := CompareWithParameters(algorithm, Document{SubmissionKey: left.SubmissionKey, Text: leftFile.Text, Tokens: strings.Fields(leftFile.Text), Syntax: left.Syntax, Files: []File{leftFile}}, Document{SubmissionKey: right.SubmissionKey, Text: rightFile.Text, Tokens: strings.Fields(rightFile.Text), Syntax: right.Syntax, Files: []File{rightFile}}, parameters)
 		if err != nil {
 			return result, err
 		}
@@ -195,7 +223,7 @@ func CompareScoped(algorithm string, left, right Document, scope string) (exacth
 	return result, nil
 }
 
-func compareFunctions(algorithm string, left, right Document) (exacthash.Comparison, error) {
+func compareFunctions(algorithm string, left, right Document, parameters Parameters) (exacthash.Comparison, error) {
 	type located struct {
 		file     File
 		function Function
@@ -224,7 +252,7 @@ func compareFunctions(algorithm string, left, right Document) (exacthash.Compari
 	candidates := make([]candidate, 0, len(leftFunctions)*len(rightFunctions))
 	for leftIndex, leftFunction := range leftFunctions {
 		for rightIndex, rightFunction := range rightFunctions {
-			comparison, err := Compare(algorithm, functionDocument(left.SubmissionKey, leftFunction.file.Path, leftFunction.function), functionDocument(right.SubmissionKey, rightFunction.file.Path, rightFunction.function))
+			comparison, err := CompareWithParameters(algorithm, functionDocument(left.SubmissionKey, leftFunction.file.Path, leftFunction.function), functionDocument(right.SubmissionKey, rightFunction.file.Path, rightFunction.function), parameters)
 			if err != nil {
 				return result, err
 			}

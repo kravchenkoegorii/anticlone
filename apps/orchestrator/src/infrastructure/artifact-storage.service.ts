@@ -13,6 +13,7 @@ export interface AnalysisArtifact {
   algorithm: string;
   algorithmVersion: string;
   representation: string;
+  parameters?: Record<string, number>;
   submissions: { submissionKey: string }[];
   comparisons: {
     leftSubmissionKey: string;

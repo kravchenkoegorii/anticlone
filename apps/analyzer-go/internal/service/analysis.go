@@ -35,6 +35,7 @@ type ResultArtifact struct {
 	Algorithm            string                         `json:"algorithm"`
 	AlgorithmVersion     string                         `json:"algorithmVersion"`
 	Representation       string                         `json:"representation"`
+	Parameters           similarity.Parameters          `json:"parameters"`
 	RunID                string                         `json:"runId"`
 	CreatedAt            string                         `json:"createdAt"`
 	Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
@@ -109,6 +110,10 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 		return status.Error(codes.InvalidArgument, "at least two source bundle object keys are required")
 	}
 	algorithm, representation, scope, err := algorithmConfiguration(request.GetAlgorithms())
+	if err != nil {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
+	parameters, err := similarity.ParametersFromMap(request.GetAlgorithms()[0].GetParameters())
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -194,7 +199,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 			if ctx.Err() != nil {
 				return service.canceled(emit, &terminal)
 			}
-			comparison, compareErr := similarity.CompareScoped(algorithm, documents[left], documents[right], scope)
+			comparison, compareErr := similarity.CompareScopedWithParameters(algorithm, documents[left], documents[right], scope, parameters)
 			if compareErr != nil {
 				return service.failed(emit, "COMPARISON_FAILED", compareErr)
 			}
@@ -208,7 +213,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	artifact := ResultArtifact{
 		SchemaVersion: 1, AnalyzerVersion: AnalyzerVersion, ParserVersion: language.ParserVersion,
 		NormalizationVersion: language.NormalizationVersion, Algorithm: algorithm,
-		AlgorithmVersion: similarity.Version(algorithm), Representation: representation, RunID: request.GetRunId(),
+		AlgorithmVersion: similarity.Version(algorithm), Representation: representation, Parameters: parameters, RunID: request.GetRunId(),
 		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), Submissions: prepared, Comparisons: comparisons,
 	}
 	payload, err := json.Marshal(artifact)
@@ -220,8 +225,9 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 		NormalizationVersion string                         `json:"normalizationVersion"`
 		AlgorithmVersion     string                         `json:"algorithmVersion"`
 		Representation       string                         `json:"representation"`
+		Parameters           similarity.Parameters          `json:"parameters"`
 		Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
-	}{language.ParserVersion, language.NormalizationVersion, similarity.Version(algorithm), representation, prepared})
+	}{language.ParserVersion, language.NormalizationVersion, similarity.Version(algorithm), representation, parameters, prepared})
 	if err != nil {
 		return service.failed(emit, "ARTIFACT_IDENTITY_FAILED", err)
 	}

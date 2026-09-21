@@ -167,6 +167,11 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         representation:
           typeof parameters.representation === 'string' ? parameters.representation : 'tokens',
         scope: typeof parameters.scope === 'string' ? parameters.scope : 'project',
+        parameters: Object.fromEntries(
+          Object.entries(parameters)
+            .filter(([key]) => key !== 'candidateBatchSize')
+            .map(([key, value]) => [key, String(value)]),
+        ),
         resultObjectPrefix: `runs/${record.analysisRunId}/${record.id}`,
       });
       this.activeStreams.set(record.analysisRunId, {
