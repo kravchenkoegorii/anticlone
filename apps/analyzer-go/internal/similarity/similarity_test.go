@@ -68,6 +68,16 @@ func TestUnsupportedAlgorithmIsRejected(t *testing.T) {
 	}
 }
 
+func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
+	t.Parallel()
+	left := Document{SubmissionKey: "alice", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-left.ts", Text: "left", Lines: 1}}}
+	right := Document{SubmissionKey: "bob", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-right.ts", Text: "right", Lines: 1}}}
+	comparison, err := CompareScoped(ExactHash, left, right, "file")
+	if err != nil || comparison.Score != 1 || len(comparison.Evidence) != 1 {
+		t.Fatalf("file scope = %#v, %v", comparison, err)
+	}
+}
+
 func TestGoldenCloneFixtures(t *testing.T) {
 	t.Parallel()
 	adapter := language.Registry()["typescript"]

@@ -12,6 +12,7 @@ export function AnalysisDialog({
   onClose: () => void;
 }) {
   const [representation, setRepresentation] = useState('tokens');
+  const [scope, setScope] = useState('project');
   const [run, setRun] = useState<AnalysisRun>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -57,7 +58,7 @@ export function AnalysisDialog({
       setRun(
         await api<AnalysisRun>(`/assignments/${assignment.id}/analysis-runs`, {
           method: 'POST',
-          body: JSON.stringify({ representation }),
+          body: JSON.stringify({ representation, scope }),
         }),
       );
     } catch (cause) {
@@ -112,6 +113,13 @@ export function AnalysisDialog({
                 <option value="raw">Raw text</option>
               </select>
               <small>The assignment language applies to every submission in this run.</small>
+            </label>
+            <label className="field">
+              <span>Comparison scope</span>
+              <select value={scope} onChange={(event) => setScope(event.target.value)}>
+                <option value="project">Whole project</option>
+                <option value="file">Matching file paths</option>
+              </select>
             </label>
             {error !== undefined && <div className="error">{error}</div>}
             <div className="modal-actions">

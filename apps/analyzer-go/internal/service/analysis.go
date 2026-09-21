@@ -108,7 +108,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	if len(keys) < 2 {
 		return status.Error(codes.InvalidArgument, "at least two source bundle object keys are required")
 	}
-	algorithm, representation, err := algorithmConfiguration(request.GetAlgorithms())
+	algorithm, representation, scope, err := algorithmConfiguration(request.GetAlgorithms())
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -194,7 +194,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 			if ctx.Err() != nil {
 				return service.canceled(emit, &terminal)
 			}
-			comparison, compareErr := similarity.Compare(algorithm, documents[left], documents[right])
+			comparison, compareErr := similarity.CompareScoped(algorithm, documents[left], documents[right], scope)
 			if compareErr != nil {
 				return service.failed(emit, "COMPARISON_FAILED", compareErr)
 			}
@@ -330,23 +330,30 @@ func (service *Analysis) failed(emit func(analysisv1.AnalysisStage, uint32, stri
 	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_FAILED, 0, "Analysis failed", "", code)
 }
 
-func algorithmConfiguration(configurations []*analysisv1.AlgorithmConfiguration) (string, string, error) {
+func algorithmConfiguration(configurations []*analysisv1.AlgorithmConfiguration) (string, string, string, error) {
 	if len(configurations) != 1 {
-		return "", "", errors.New("exactly one algorithm configuration is required per analysis job")
+		return "", "", "", errors.New("exactly one algorithm configuration is required per analysis job")
 	}
 	configuration := configurations[0]
 	algorithm, found := mapAlgorithm(configuration.GetId())
 	if !found {
-		return "", "", errors.New("unsupported comparison algorithm")
+		return "", "", "", errors.New("unsupported comparison algorithm")
 	}
 	representation := configuration.GetParameters()["representation"]
 	if representation == "" {
 		representation = "compact"
 	}
 	if representation != "raw" && representation != "compact" && representation != "formatted" && representation != "tokens" && representation != "blind" && representation != "consistent" && representation != "syntax" {
-		return "", "", errors.New("unsupported normalization representation")
+		return "", "", "", errors.New("unsupported normalization representation")
 	}
-	return algorithm, representation, nil
+	scope := configuration.GetParameters()["scope"]
+	if scope == "" {
+		scope = "project"
+	}
+	if scope != "project" && scope != "file" {
+		return "", "", "", errors.New("unsupported comparison scope")
+	}
+	return algorithm, representation, scope, nil
 }
 
 func mapAlgorithm(value analysisv1.AlgorithmId) (string, bool) {

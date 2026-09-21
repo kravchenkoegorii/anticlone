@@ -72,18 +72,19 @@ export class AnalysisService implements OnModuleDestroy {
     }
 
     const representation = dto.representation ?? 'tokens';
+    const scope = dto.scope ?? 'project';
     const run = await this.prisma.client.analysisRun.create({
       data: {
         assignmentId,
         status: AnalysisStatus.QUEUED,
         progress: 0,
         nextEventSequence: 2n,
-        configuration: { algorithms: algorithms.map((id) => ({ id, representation })) },
+        configuration: { algorithms: algorithms.map((id) => ({ id, representation, scope })) },
         algorithmConfigurations: {
           create: algorithms.map((algorithm) => ({
             algorithm,
             algorithmVersion: algorithmVersion(algorithm),
-            parameters: { representation },
+            parameters: { representation, scope },
           })),
         },
         jobs: {
@@ -93,6 +94,7 @@ export class AnalysisService implements OnModuleDestroy {
             requestId: randomUUID(),
             parameters: {
               representation,
+              scope,
               candidateBatchSize: this.config.getOrThrow<number>('ANALYSIS_CANDIDATE_BATCH_SIZE'),
             },
           })),
@@ -176,10 +178,11 @@ export class AnalysisService implements OnModuleDestroy {
       throw new ConflictException('Only a terminal analysis run can be retried.');
     }
     const configuration = original.configuration as {
-      algorithms?: { id?: string; representation?: string }[];
+      algorithms?: { id?: string; representation?: string; scope?: string }[];
     };
     return this.create(userId, original.assignmentId, {
       representation: this.representation(configuration.algorithms?.[0]?.representation),
+      scope: configuration.algorithms?.[0]?.scope === 'file' ? 'file' : 'project',
     }).then(async (created) => {
       await this.prisma.client.$transaction([
         this.prisma.client.analysisRun.update({

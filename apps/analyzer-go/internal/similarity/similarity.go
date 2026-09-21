@@ -121,6 +121,47 @@ func Compare(algorithm string, left, right Document) (exacthash.Comparison, erro
 	return comparison, nil
 }
 
+// CompareScoped compares a project as a whole or corresponding files. File
+// scope averages comparable files by their normalized size and retains only
+// evidence for files that actually contributed to the score.
+func CompareScoped(algorithm string, left, right Document, scope string) (exacthash.Comparison, error) {
+	if scope == "" || scope == "project" {
+		return Compare(algorithm, left, right)
+	}
+	if scope != "file" {
+		return exacthash.Comparison{}, errors.New("unsupported comparison scope")
+	}
+	rightFiles := make(map[string]File, len(right.Files))
+	for _, file := range right.Files {
+		rightFiles[file.Path] = file
+	}
+	result := exacthash.Comparison{LeftSubmissionKey: left.SubmissionKey, RightSubmissionKey: right.SubmissionKey, Evidence: []exacthash.Evidence{}}
+	weight, total := 0, 0.0
+	for _, leftFile := range left.Files {
+		rightFile, found := rightFiles[leftFile.Path]
+		if !found {
+			continue
+		}
+		comparison, err := Compare(algorithm, Document{SubmissionKey: left.SubmissionKey, Text: leftFile.Text, Tokens: strings.Fields(leftFile.Text), Syntax: left.Syntax, Files: []File{leftFile}}, Document{SubmissionKey: right.SubmissionKey, Text: rightFile.Text, Tokens: strings.Fields(rightFile.Text), Syntax: right.Syntax, Files: []File{rightFile}})
+		if err != nil {
+			return result, err
+		}
+		fileWeight := max(len([]rune(leftFile.Text)), len([]rune(rightFile.Text)))
+		if fileWeight == 0 {
+			fileWeight = 1
+		}
+		total += comparison.Score * float64(fileWeight)
+		weight += fileWeight
+		if comparison.Score > 0 {
+			result.Evidence = append(result.Evidence, comparison.Evidence...)
+		}
+	}
+	if weight > 0 {
+		result.Score = total / float64(weight)
+	}
+	return result, nil
+}
+
 func wholeFileEvidence(left, right Document) []exacthash.Evidence {
 	result := make([]exacthash.Evidence, 0, min(len(left.Files), len(right.Files)))
 	for leftIndex, leftFile := range left.Files {
