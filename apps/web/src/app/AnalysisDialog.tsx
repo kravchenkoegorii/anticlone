@@ -13,6 +13,7 @@ export function AnalysisDialog({
 }) {
   const [representation, setRepresentation] = useState('tokens');
   const [scope, setScope] = useState('project');
+  const [candidateStrategy, setCandidateStrategy] = useState('all-pairs');
   const [run, setRun] = useState<AnalysisRun>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -58,7 +59,7 @@ export function AnalysisDialog({
       setRun(
         await api<AnalysisRun>(`/assignments/${assignment.id}/analysis-runs`, {
           method: 'POST',
-          body: JSON.stringify({ representation, scope }),
+          body: JSON.stringify({ representation, scope, candidateStrategy }),
         }),
       );
     } catch (cause) {
@@ -113,6 +114,17 @@ export function AnalysisDialog({
                 <option value="raw">Raw text</option>
               </select>
               <small>The assignment language applies to every submission in this run.</small>
+            </label>
+            <label className="field">
+              <span>Candidate search</span>
+              <select
+                value={candidateStrategy}
+                onChange={(event) => setCandidateStrategy(event.target.value)}
+              >
+                <option value="all-pairs">All pairs (exact baseline)</option>
+                <option value="inverted-fingerprints">Inverted fingerprints (faster)</option>
+              </select>
+              <small>All pairs is exact; fingerprints reduce comparisons on larger groups.</small>
             </label>
             <label className="field">
               <span>Comparison scope</span>

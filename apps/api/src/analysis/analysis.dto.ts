@@ -8,6 +8,10 @@ export class CreateAnalysisRunDto {
   @IsOptional()
   @IsIn(['project', 'file', 'function'])
   scope?: 'project' | 'file' | 'function';
+
+  @IsOptional()
+  @IsIn(['all-pairs', 'inverted-fingerprints'])
+  candidateStrategy?: 'all-pairs' | 'inverted-fingerprints';
 }
 
 export class RetryAnalysisRunDto {

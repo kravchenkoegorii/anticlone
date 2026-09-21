@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 
 	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/cache"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/candidates"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/exacthash"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/similarity"
@@ -36,10 +38,17 @@ type ResultArtifact struct {
 	AlgorithmVersion     string                         `json:"algorithmVersion"`
 	Representation       string                         `json:"representation"`
 	Parameters           similarity.Parameters          `json:"parameters"`
+	CandidateSearch      CandidateSearchStats           `json:"candidateSearch"`
 	RunID                string                         `json:"runId"`
 	CreatedAt            string                         `json:"createdAt"`
 	Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
 	Comparisons          []exacthash.Comparison         `json:"comparisons"`
+}
+
+type CandidateSearchStats struct {
+	Strategy       string `json:"strategy"`
+	AllPairs       int    `json:"allPairs"`
+	CandidatePairs int    `json:"candidatePairs"`
 }
 
 type Analysis struct {
@@ -194,18 +203,20 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 		documents[index] = document
 	}
 
-	comparisons := make([]exacthash.Comparison, 0, len(prepared)*(len(prepared)-1)/2)
-	for left := 0; left < len(documents); left++ {
-		for right := left + 1; right < len(documents); right++ {
-			if ctx.Err() != nil {
-				return service.canceled(emit, &terminal)
-			}
-			comparison, compareErr := similarity.CompareScopedWithParameters(algorithm, documents[left], documents[right], scope, parameters)
-			if compareErr != nil {
-				return service.failed(emit, "COMPARISON_FAILED", compareErr)
-			}
-			comparisons = append(comparisons, comparison)
+	pairs, candidateStats, candidateErr := selectCandidatePairs(documents, request.GetAlgorithms()[0].GetParameters())
+	if candidateErr != nil {
+		return status.Error(codes.InvalidArgument, candidateErr.Error())
+	}
+	comparisons := make([]exacthash.Comparison, 0, len(pairs))
+	for _, pair := range pairs {
+		if ctx.Err() != nil {
+			return service.canceled(emit, &terminal)
 		}
+		comparison, compareErr := similarity.CompareScopedWithParameters(algorithm, documents[pair[0]], documents[pair[1]], scope, parameters)
+		if compareErr != nil {
+			return service.failed(emit, "COMPARISON_FAILED", compareErr)
+		}
+		comparisons = append(comparisons, comparison)
 	}
 	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPARING, 80, algorithm+" comparisons completed", "", ""); err != nil {
 		return err
@@ -214,7 +225,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	artifact := ResultArtifact{
 		SchemaVersion: 1, AnalyzerVersion: AnalyzerVersion, ParserVersion: language.ParserVersion,
 		NormalizationVersion: language.NormalizationVersion, Algorithm: algorithm,
-		AlgorithmVersion: similarity.Version(algorithm), Representation: representation, Parameters: parameters, RunID: request.GetRunId(),
+		AlgorithmVersion: similarity.Version(algorithm), Representation: representation, Parameters: parameters, CandidateSearch: candidateStats, RunID: request.GetRunId(),
 		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), Submissions: prepared, Comparisons: comparisons,
 	}
 	payload, err := json.Marshal(artifact)
@@ -245,6 +256,74 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	}
 	terminal = analysisv1.AnalysisRunStatus_ANALYSIS_RUN_STATUS_COMPLETED
 	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPLETED, 100, "Analysis completed", objectKey, "")
+}
+
+func selectCandidatePairs(documents []similarity.Document, values map[string]string) ([][2]int, CandidateSearchStats, error) {
+	allPairs := len(documents) * (len(documents) - 1) / 2
+	strategy := values["candidateStrategy"]
+	if strategy == "" || strategy == "all-pairs" {
+		pairs := make([][2]int, 0, allPairs)
+		for left := range documents {
+			for right := left + 1; right < len(documents); right++ {
+				pairs = append(pairs, [2]int{left, right})
+			}
+		}
+		return pairs, CandidateSearchStats{Strategy: "all-pairs", AllPairs: allPairs, CandidatePairs: len(pairs)}, nil
+	}
+	if strategy != "inverted-fingerprints" {
+		return nil, CandidateSearchStats{}, errors.New("unsupported candidate strategy")
+	}
+	minShared, err := positiveInt(values, "candidateMinShared", 2)
+	if err != nil {
+		return nil, CandidateSearchStats{}, err
+	}
+	maxFrequency, err := positiveInt(values, "candidateMaxFrequency", max(2, len(documents)/5))
+	if err != nil {
+		return nil, CandidateSearchStats{}, err
+	}
+	minimumRatio := 0.25
+	if raw := values["candidateMinLengthRatio"]; raw != "" {
+		minimumRatio, err = strconv.ParseFloat(raw, 64)
+		if err != nil || minimumRatio < 0 || minimumRatio > 1 {
+			return nil, CandidateSearchStats{}, errors.New("candidateMinLengthRatio must be between 0 and 1")
+		}
+	}
+	candidateDocuments := make([]candidates.Document, len(documents))
+	indices := make(map[string]int, len(documents))
+	for index, document := range documents {
+		candidateDocuments[index] = candidates.Document{ID: document.SubmissionKey, Tokens: document.Tokens}
+		indices[document.SubmissionKey] = index
+	}
+	selected := candidates.InvertedFingerprintsWithOptions(candidateDocuments, candidates.Options{MinShared: minShared, MaxFrequency: maxFrequency, MinLengthRatio: minimumRatio})
+	pairs := make([][2]int, 0, len(selected))
+	for _, pair := range selected {
+		left, leftFound := indices[pair.LeftID]
+		right, rightFound := indices[pair.RightID]
+		if leftFound && rightFound {
+			if left > right {
+				left, right = right, left
+			}
+			pairs = append(pairs, [2]int{left, right})
+		}
+	}
+	sort.Slice(pairs, func(left, right int) bool {
+		if pairs[left][0] == pairs[right][0] {
+			return pairs[left][1] < pairs[right][1]
+		}
+		return pairs[left][0] < pairs[right][0]
+	})
+	return pairs, CandidateSearchStats{Strategy: strategy, AllPairs: allPairs, CandidatePairs: len(pairs)}, nil
+}
+
+func positiveInt(values map[string]string, key string, fallback int) (int, error) {
+	if values[key] == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(values[key])
+	if err != nil || value < 1 {
+		return 0, fmt.Errorf("%s must be a positive integer", key)
+	}
+	return value, nil
 }
 
 func (service *Analysis) CancelAnalysis(_ context.Context, request *analysisv1.CancelAnalysisRequest) (*analysisv1.CancelAnalysisResponse, error) {

@@ -85,18 +85,27 @@ export class AnalysisService implements OnModuleDestroy {
 
     const representation = dto.representation ?? 'tokens';
     const scope = dto.scope ?? 'project';
+    const candidateStrategy = dto.candidateStrategy ?? 'all-pairs';
+    const candidateDefaults = {
+      candidateStrategy,
+      candidateMinShared: 2,
+      candidateMaxFrequency: 10,
+      candidateMinLengthRatio: 0.25,
+    };
     const run = await this.prisma.client.analysisRun.create({
       data: {
         assignmentId,
         status: AnalysisStatus.QUEUED,
         progress: 0,
         nextEventSequence: 2n,
-        configuration: { algorithms: algorithms.map((id) => ({ id, representation, scope })) },
+        configuration: {
+          algorithms: algorithms.map((id) => ({ id, representation, scope, ...candidateDefaults })),
+        },
         algorithmConfigurations: {
           create: algorithms.map((algorithm) => ({
             algorithm,
             algorithmVersion: algorithmVersion(algorithm),
-            parameters: { representation, scope, ...algorithmDefaults },
+            parameters: { representation, scope, ...candidateDefaults, ...algorithmDefaults },
           })),
         },
         jobs: {
@@ -107,6 +116,7 @@ export class AnalysisService implements OnModuleDestroy {
             parameters: {
               representation,
               scope,
+              ...candidateDefaults,
               ...algorithmDefaults,
               candidateBatchSize: this.config.getOrThrow<number>('ANALYSIS_CANDIDATE_BATCH_SIZE'),
             },
@@ -191,7 +201,12 @@ export class AnalysisService implements OnModuleDestroy {
       throw new ConflictException('Only a terminal analysis run can be retried.');
     }
     const configuration = original.configuration as {
-      algorithms?: { id?: string; representation?: string; scope?: string }[];
+      algorithms?: {
+        id?: string;
+        representation?: string;
+        scope?: string;
+        candidateStrategy?: string;
+      }[];
     };
     return this.create(userId, original.assignmentId, {
       representation: this.representation(configuration.algorithms?.[0]?.representation),
@@ -200,6 +215,10 @@ export class AnalysisService implements OnModuleDestroy {
         configuration.algorithms?.[0]?.scope === 'function'
           ? configuration.algorithms[0].scope
           : 'project',
+      candidateStrategy:
+        configuration.algorithms?.[0]?.candidateStrategy === 'inverted-fingerprints'
+          ? 'inverted-fingerprints'
+          : 'all-pairs',
     }).then(async (created) => {
       await this.prisma.client.$transaction([
         this.prisma.client.analysisRun.update({

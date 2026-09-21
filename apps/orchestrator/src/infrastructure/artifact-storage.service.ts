@@ -14,6 +14,7 @@ export interface AnalysisArtifact {
   algorithmVersion: string;
   representation: string;
   parameters?: Record<string, number>;
+  candidateSearch?: { strategy: string; allPairs: number; candidatePairs: number };
   submissions: { submissionKey: string }[];
   comparisons: {
     leftSubmissionKey: string;

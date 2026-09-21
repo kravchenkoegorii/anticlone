@@ -12,6 +12,7 @@ import (
 	"time"
 
 	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/similarity"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
 	"google.golang.org/grpc/metadata"
 )
@@ -228,5 +229,25 @@ func TestRunAnalysisExecutesEveryAdvertisedAlgorithm(t *testing.T) {
 		if len(artifact.Comparisons) != 1 || artifact.Comparisons[0].Score < 0 || artifact.Comparisons[0].Score > 1 {
 			t.Fatalf("invalid result for %s: %#v", algorithm, artifact.Comparisons)
 		}
+	}
+}
+
+func TestSelectCandidatePairsSupportsExactAndFingerprintStrategies(t *testing.T) {
+	t.Parallel()
+	documents := []similarity.Document{
+		{SubmissionKey: "alice", Tokens: []string{"shared", "shared", "shared", "shared", "shared", "shared"}},
+		{SubmissionKey: "bob", Tokens: []string{"shared", "shared", "shared", "shared", "shared", "shared"}},
+		{SubmissionKey: "carol", Tokens: []string{"unique", "tokens", "only", "for", "this", "student"}},
+	}
+	all, allStats, err := selectCandidatePairs(documents, map[string]string{"candidateStrategy": "all-pairs"})
+	if err != nil || len(all) != 3 || allStats.AllPairs != 3 || allStats.CandidatePairs != 3 {
+		t.Fatalf("all pairs = %#v, stats = %#v, err = %v", all, allStats, err)
+	}
+	selected, stats, err := selectCandidatePairs(documents, map[string]string{
+		"candidateStrategy": "inverted-fingerprints", "candidateMinShared": "1",
+		"candidateMaxFrequency": "2", "candidateMinLengthRatio": "0.5",
+	})
+	if err != nil || len(selected) != 1 || selected[0] != [2]int{0, 1} || stats.CandidatePairs != 1 {
+		t.Fatalf("selected = %#v, stats = %#v, err = %v", selected, stats, err)
 	}
 }
