@@ -24,6 +24,20 @@ const terminalStatuses: AnalysisStatus[] = [
   AnalysisStatus.FAILED,
   AnalysisStatus.CANCELED,
 ];
+const algorithms = [
+  'EXACT_HASH',
+  'CHARACTER_NGRAM_JACCARD',
+  'TOKEN_NGRAM_JACCARD',
+  'WINNOWING',
+  'GREEDY_STRING_TILING',
+  'LONGEST_COMMON_SUBSEQUENCE',
+  'AST_SUBTREE',
+  'TREE_EDIT_DISTANCE',
+] as const;
+
+function algorithmVersion(algorithm: (typeof algorithms)[number]): string {
+  return `${algorithm.toLowerCase().replaceAll('_', '-')}-1.0.0`;
+}
 
 @Injectable()
 export class AnalysisService implements OnModuleDestroy {
@@ -58,31 +72,30 @@ export class AnalysisService implements OnModuleDestroy {
     }
 
     const representation = dto.representation ?? 'tokens';
-    const requestId = randomUUID();
     const run = await this.prisma.client.analysisRun.create({
       data: {
         assignmentId,
         status: AnalysisStatus.QUEUED,
         progress: 0,
         nextEventSequence: 2n,
-        configuration: { algorithms: [{ id: 'EXACT_HASH', representation }] },
+        configuration: { algorithms: algorithms.map((id) => ({ id, representation })) },
         algorithmConfigurations: {
-          create: {
-            algorithm: 'EXACT_HASH',
-            algorithmVersion: 'exact-hash-1.0.0',
+          create: algorithms.map((algorithm) => ({
+            algorithm,
+            algorithmVersion: algorithmVersion(algorithm),
             parameters: { representation },
-          },
+          })),
         },
         jobs: {
-          create: {
-            algorithm: 'EXACT_HASH',
-            algorithmVersion: 'exact-hash-1.0.0',
-            requestId,
+          create: algorithms.map((algorithm) => ({
+            algorithm,
+            algorithmVersion: algorithmVersion(algorithm),
+            requestId: randomUUID(),
             parameters: {
               representation,
               candidateBatchSize: this.config.getOrThrow<number>('ANALYSIS_CANDIDATE_BATCH_SIZE'),
             },
-          },
+          })),
         },
         events: {
           create: {
@@ -94,9 +107,7 @@ export class AnalysisService implements OnModuleDestroy {
       },
       include: { jobs: true },
     });
-    const job = run.jobs[0];
-    if (job === undefined) throw new Error('Analysis run was created without an algorithm job.');
-    await this.enqueue(job.id);
+    await Promise.all(run.jobs.map((job) => this.enqueue(job.id)));
     return this.get(userId, run.id);
   }
 

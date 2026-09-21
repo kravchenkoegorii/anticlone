@@ -20,6 +20,7 @@ export interface AnalyzerRunRequest {
   assignmentId: string;
   language: ProgrammingLanguage;
   sourceBundleObjectKeys: string[];
+  algorithm: string;
   representation: string;
   resultObjectPrefix: string;
 }
@@ -55,7 +56,7 @@ export class AnalyzerClientService implements OnModuleDestroy {
       resultObjectPrefix: request.resultObjectPrefix,
       algorithms: [
         create(AlgorithmConfigurationSchema, {
-          id: AlgorithmId.EXACT_HASH,
+          id: mapAlgorithm(request.algorithm),
           parameters: { representation: request.representation },
         }),
       ],
@@ -105,5 +106,28 @@ export function mapLanguage(value: string): ProgrammingLanguage {
       return ProgrammingLanguage.GO;
     default:
       return ProgrammingLanguage.UNSPECIFIED;
+  }
+}
+
+export function mapAlgorithm(value: string): AlgorithmId {
+  switch (value) {
+    case 'EXACT_HASH':
+      return AlgorithmId.EXACT_HASH;
+    case 'CHARACTER_NGRAM_JACCARD':
+      return AlgorithmId.CHARACTER_NGRAM_JACCARD;
+    case 'TOKEN_NGRAM_JACCARD':
+      return AlgorithmId.TOKEN_NGRAM_JACCARD;
+    case 'WINNOWING':
+      return AlgorithmId.WINNOWING;
+    case 'GREEDY_STRING_TILING':
+      return AlgorithmId.GREEDY_STRING_TILING;
+    case 'LONGEST_COMMON_SUBSEQUENCE':
+      return AlgorithmId.LONGEST_COMMON_SUBSEQUENCE;
+    case 'AST_SUBTREE':
+      return AlgorithmId.AST_SUBTREE;
+    case 'TREE_EDIT_DISTANCE':
+      return AlgorithmId.TREE_EDIT_DISTANCE;
+    default:
+      return AlgorithmId.UNSPECIFIED;
   }
 }

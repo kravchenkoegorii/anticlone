@@ -88,7 +88,7 @@ export function AnalysisDialog({
       >
         <div className="modal-header">
           <div>
-            <p className="kicker">Exact Hash vertical slice</p>
+            <p className="kicker">Eight explainable methods</p>
             <h2>Analyze {assignment.name}</h2>
           </div>
           <button className="close-button" aria-label="Close" onClick={onClose}>
@@ -161,6 +161,14 @@ export function AnalysisDialog({
                       <strong>Pair {index + 1}</strong>
                       <span>{Math.round(result.overallScore * 100)}%</span>
                     </div>
+                    <dl className="algorithm-scores" aria-label="Algorithm score breakdown">
+                      {Object.entries(result.algorithmScores).map(([algorithm, score]) => (
+                        <div key={algorithm}>
+                          <dt>{algorithm.replaceAll('_', ' ')}</dt>
+                          <dd>{Math.round(score * 100)}%</dd>
+                        </div>
+                      ))}
+                    </dl>
                     {result.fragments.length === 0 ? (
                       <p>No exact normalized match for this representation.</p>
                     ) : (

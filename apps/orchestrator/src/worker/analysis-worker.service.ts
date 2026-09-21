@@ -9,7 +9,7 @@ import { createClient, type RedisClientType } from 'redis';
 
 import {
   ArtifactStorageService,
-  type ExactHashArtifact,
+  type AnalysisArtifact,
 } from '../infrastructure/artifact-storage.service.js';
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import { AnalyzerClientService, mapLanguage } from './analyzer-client.service.js';
@@ -26,6 +26,8 @@ class AnalyzerRunError extends Error {
   }
 }
 
+const activeJobStatuses: JobStatus[] = [JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.RETRYING];
+
 @Injectable()
 export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly connection: ReturnType<typeof redisConnection>;
@@ -34,6 +36,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly workerId = `${hostname()}:${String(process.pid)}`;
   private readonly cancelSubscriber: RedisClientType;
   private readonly activeStreams = new Map<string, { requestId: string; cancel: () => void }>();
+  private readonly runLocks = new Map<string, Promise<void>>();
   private queue?: Queue<AnalysisQueuePayload>;
   private worker?: Worker<AnalysisQueuePayload>;
   private recoveryTimer?: NodeJS.Timeout;
@@ -87,6 +90,15 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async process(queueJob: BullJob<AnalysisQueuePayload>): Promise<void> {
+    const job = await this.prisma.client.algorithmJob.findUnique({
+      where: { id: queueJob.data.algorithmJobId },
+      select: { analysisRunId: true },
+    });
+    if (job === null) return;
+    return this.withRunLock(job.analysisRunId, () => this.processLocked(queueJob));
+  }
+
+  private async processLocked(queueJob: BullJob<AnalysisQueuePayload>): Promise<void> {
     const record = await this.prisma.client.algorithmJob.findUnique({
       where: { id: queueJob.data.algorithmJobId },
       include: {
@@ -151,6 +163,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         assignmentId: record.run.assignmentId,
         language: mapLanguage(record.run.assignment.language),
         sourceBundleObjectKeys,
+        algorithm: record.algorithm,
         representation:
           typeof parameters.representation === 'string' ? parameters.representation : 'tokens',
         resultObjectPrefix: `runs/${record.analysisRunId}/${record.id}`,
@@ -179,7 +192,13 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
           'Analyzer stream ended without a result.',
         );
       }
-      await this.persistResult(record.id, record.analysisRunId, resultObjectKey, startedAt);
+      await this.persistResult(
+        record.id,
+        record.analysisRunId,
+        record.algorithm,
+        resultObjectKey,
+        startedAt,
+      );
     } catch (error) {
       if (error instanceof CanceledRunError || (await this.wasCanceled(record.id))) return;
       const attempts = queueJob.opts.attempts ?? 1;
@@ -217,10 +236,11 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
   private async persistResult(
     jobId: string,
     runId: string,
+    algorithm: string,
     objectKey: string,
     startedAt: number,
   ): Promise<void> {
-    const stored = await this.artifacts.readExactHash(objectKey);
+    const stored = await this.artifacts.readAnalysisArtifact(objectKey);
     const submissions = await this.prisma.client.submission.findMany({
       where: { assignment: { analysisRuns: { some: { id: runId } } } },
       select: { id: true, externalKey: true },
@@ -234,6 +254,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         await this.persistComparison(
           transaction,
           runId,
+          algorithm,
           comparison,
           stored.artifact,
           submissionIds,
@@ -254,29 +275,23 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
           completedAt: new Date(),
         },
       });
-      await transaction.analysisRun.update({
-        where: { id: runId },
-        data: { status: AnalysisStatus.COMPLETED, progress: 100, completedAt: new Date() },
-      });
       await this.appendEvent(transaction, runId, 'result.available', {
         jobId,
-        algorithm: 'EXACT_HASH',
+        algorithm,
         objectKey,
         checksum: stored.checksum,
         comparisonCount: stored.artifact.comparisons.length,
       });
-      await this.appendEvent(transaction, runId, 'run.completed', {
-        status: 'COMPLETED',
-        progress: 100,
-      });
     });
+    await this.refreshRunStatus(runId);
   }
 
   private async persistComparison(
     transaction: Prisma.TransactionClient,
     runId: string,
-    comparison: ExactHashArtifact['comparisons'][number],
-    artifact: ExactHashArtifact,
+    algorithm: string,
+    comparison: AnalysisArtifact['comparisons'][number],
+    artifact: AnalysisArtifact,
     submissionIds: Map<string, string>,
   ): Promise<void> {
     const leftSubmissionId = submissionIds.get(comparison.leftSubmissionKey);
@@ -301,29 +316,39 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         leftSubmissionId: leftId,
         rightSubmissionId: rightId,
         overallScore: comparison.score,
-        algorithmScores: { EXACT_HASH: comparison.score },
+        algorithmScores: { [algorithm]: comparison.score },
       },
       update: {
         overallScore: comparison.score,
-        algorithmScores: { EXACT_HASH: comparison.score },
       },
     });
-    await transaction.algorithmScore.deleteMany({ where: { comparisonResultId: result.id } });
-    await transaction.matchedFragment.deleteMany({ where: { comparisonResultId: result.id } });
-    await transaction.algorithmScore.create({
-      data: {
+    const algorithmScores = {
+      ...(result.algorithmScores as Record<string, number>),
+      [algorithm]: comparison.score,
+    };
+    await transaction.algorithmScore.upsert({
+      where: { comparisonResultId_algorithm: { comparisonResultId: result.id, algorithm } },
+      create: {
         comparisonResultId: result.id,
-        algorithm: 'EXACT_HASH',
+        algorithm,
+        algorithmVersion: artifact.algorithmVersion,
+        parameters: { representation: artifact.representation },
+        score: comparison.score,
+      },
+      update: {
         algorithmVersion: artifact.algorithmVersion,
         parameters: { representation: artifact.representation },
         score: comparison.score,
       },
     });
+    await transaction.matchedFragment.deleteMany({
+      where: { comparisonResultId: result.id, algorithm },
+    });
     if (comparison.evidence.length > 0) {
       await transaction.matchedFragment.createMany({
         data: comparison.evidence.map((evidence) => ({
           comparisonResultId: result.id,
-          algorithm: 'EXACT_HASH',
+          algorithm,
           leftFilePath: evidence.leftPath,
           rightFilePath: evidence.rightPath,
           leftStartLine: evidence.startLine,
@@ -335,6 +360,17 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         })),
       });
     }
+    const persistedScores = await transaction.algorithmScore.findMany({
+      where: { comparisonResultId: result.id },
+      select: { score: true },
+    });
+    await transaction.comparisonResult.update({
+      where: { id: result.id },
+      data: {
+        algorithmScores,
+        overallScore: Math.max(...persistedScores.map((score) => score.score)),
+      },
+    });
   }
 
   private async markFailure(
@@ -357,19 +393,49 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
           ...(willRetry ? {} : { completedAt: new Date() }),
         },
       });
-      await transaction.analysisRun.update({
-        where: { id: runId },
-        data: {
-          status: willRetry ? AnalysisStatus.QUEUED : AnalysisStatus.FAILED,
-          ...(willRetry ? {} : { completedAt: new Date() }),
-        },
-      });
       await this.appendEvent(transaction, runId, willRetry ? 'job.status' : 'run.failed', {
         jobId,
         status: willRetry ? 'RETRYING' : 'FAILED',
         errorCode: code,
       });
     });
+    await this.refreshRunStatus(runId);
+  }
+
+  private async refreshRunStatus(runId: string): Promise<void> {
+    const jobs = await this.prisma.client.algorithmJob.findMany({
+      where: { analysisRunId: runId },
+      select: { status: true, progress: true },
+    });
+    const progress = Math.round(
+      jobs.reduce((sum, job) => sum + job.progress, 0) / Math.max(jobs.length, 1),
+    );
+    const pending = jobs.some((job) => activeJobStatuses.includes(job.status));
+    if (pending) {
+      await this.prisma.client.analysisRun.update({
+        where: { id: runId },
+        data: { status: AnalysisStatus.RUNNING, progress },
+      });
+      return;
+    }
+    const succeeded = jobs.filter((job) => job.status === JobStatus.SUCCEEDED).length;
+    const status =
+      succeeded === jobs.length
+        ? AnalysisStatus.COMPLETED
+        : succeeded > 0
+          ? AnalysisStatus.PARTIALLY_COMPLETED
+          : jobs.every((job) => job.status === JobStatus.CANCELED)
+            ? AnalysisStatus.CANCELED
+            : AnalysisStatus.FAILED;
+    const changed = await this.prisma.client.analysisRun.updateMany({
+      where: { id: runId, status: { in: [AnalysisStatus.QUEUED, AnalysisStatus.RUNNING] } },
+      data: { status, progress, completedAt: new Date() },
+    });
+    if (changed.count > 0) {
+      await this.prisma.client.$transaction((transaction) =>
+        this.appendEvent(transaction, runId, 'run.completed', { status, progress }),
+      );
+    }
   }
 
   private async wasCanceled(jobId: string): Promise<boolean> {
@@ -419,5 +485,21 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         payload,
       },
     });
+  }
+
+  private async withRunLock<T>(runId: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.runLocks.get(runId) ?? Promise.resolve();
+    let release: () => void = () => undefined;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.runLocks.set(runId, current);
+    await previous;
+    try {
+      return await work();
+    } finally {
+      release();
+      if (this.runLocks.get(runId) === current) this.runLocks.delete(runId);
+    }
   }
 }

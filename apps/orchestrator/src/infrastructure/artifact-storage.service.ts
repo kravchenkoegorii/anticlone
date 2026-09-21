@@ -5,7 +5,7 @@ import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export interface ExactHashArtifact {
+export interface AnalysisArtifact {
   schemaVersion: number;
   analyzerVersion: string;
   parserVersion: string;
@@ -49,8 +49,8 @@ export class ArtifactStorageService implements OnModuleDestroy {
     this.client.destroy();
   }
 
-  async readExactHash(objectKey: string): Promise<{
-    artifact: ExactHashArtifact;
+  async readAnalysisArtifact(objectKey: string): Promise<{
+    artifact: AnalysisArtifact;
     checksum: string;
     compressedBytes: bigint;
   }> {
@@ -59,10 +59,11 @@ export class ArtifactStorageService implements OnModuleDestroy {
     );
     if (response.Body === undefined) throw new Error('Analysis artifact has no body.');
     const compressed = Buffer.from(await response.Body.transformToByteArray());
-    const decoded = JSON.parse(gunzipSync(compressed).toString('utf8')) as ExactHashArtifact;
+    const decoded = JSON.parse(gunzipSync(compressed).toString('utf8')) as AnalysisArtifact;
     if (
       decoded.schemaVersion !== 1 ||
-      decoded.algorithm !== 'exact-hash' ||
+      typeof decoded.algorithm !== 'string' ||
+      decoded.algorithm === '' ||
       !Array.isArray(decoded.comparisons)
     ) {
       throw new Error('Analysis artifact has an unsupported format.');

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -188,5 +189,43 @@ func TestRunAnalysisRejectsMultipleAlgorithmConfigurations(t *testing.T) {
 
 	if err := service.RunAnalysis(request, stream); err == nil {
 		t.Fatal("multiple algorithm configurations must be rejected")
+	}
+}
+
+func TestRunAnalysisExecutesEveryAdvertisedAlgorithm(t *testing.T) {
+	store := storage.NewMemoryObjectStore()
+	store.Bundles["alice"] = sourceBundle("alice", "export const sum = (a: number, b: number) => a + b;\n")
+	store.Bundles["bob"] = sourceBundle("bob", "export const total = (x: number, y: number) => { const value = x + y; return value; };\n")
+	algorithms := []analysisv1.AlgorithmId{
+		analysisv1.AlgorithmId_ALGORITHM_ID_EXACT_HASH,
+		analysisv1.AlgorithmId_ALGORITHM_ID_CHARACTER_NGRAM_JACCARD,
+		analysisv1.AlgorithmId_ALGORITHM_ID_TOKEN_NGRAM_JACCARD,
+		analysisv1.AlgorithmId_ALGORITHM_ID_WINNOWING,
+		analysisv1.AlgorithmId_ALGORITHM_ID_GREEDY_STRING_TILING,
+		analysisv1.AlgorithmId_ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE,
+		analysisv1.AlgorithmId_ALGORITHM_ID_AST_SUBTREE,
+		analysisv1.AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE,
+	}
+	for index, algorithm := range algorithms {
+		service := NewAnalysis(store)
+		stream := &recordingStream{ctx: context.Background()}
+		err := service.RunAnalysis(&analysisv1.AnalysisRequest{
+			RequestId: "request-algorithm-" + strconv.Itoa(index), RunId: "run-algorithm-" + strconv.Itoa(index), AssignmentId: "assignment",
+			Language:               analysisv1.ProgrammingLanguage_PROGRAMMING_LANGUAGE_TYPESCRIPT,
+			SourceBundleObjectKeys: []string{"alice", "bob"}, ResultObjectPrefix: "all-algorithms",
+			Algorithms: []*analysisv1.AlgorithmConfiguration{{Id: algorithm, Parameters: map[string]string{"representation": "tokens"}}},
+		}, stream)
+		if err != nil {
+			t.Fatalf("algorithm %s: %v", algorithm, err)
+		}
+		completed := stream.events[len(stream.events)-1]
+		payload := store.Artifacts[completed.GetResultObjectKey()]
+		var artifact ResultArtifact
+		if err := json.Unmarshal(payload, &artifact); err != nil {
+			t.Fatalf("decode artifact for %s: %v", algorithm, err)
+		}
+		if len(artifact.Comparisons) != 1 || artifact.Comparisons[0].Score < 0 || artifact.Comparisons[0].Score > 1 {
+			t.Fatalf("invalid result for %s: %#v", algorithm, artifact.Comparisons)
+		}
 	}
 }

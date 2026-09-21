@@ -1,0 +1,367 @@
+// Package similarity contains deterministic, language-agnostic comparison
+// algorithms. Language adapters only construct the common document model.
+package similarity
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/exacthash"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+)
+
+const (
+	ExactHash             = "exact-hash"
+	CharacterNgramJaccard = "character-ngram-jaccard"
+	TokenNgramJaccard     = "token-ngram-jaccard"
+	Winnowing             = "winnowing"
+	GreedyStringTiling    = "greedy-string-tiling"
+	LCS                   = "longest-common-subsequence"
+	ASTSubtree            = "ast-subtree"
+	TreeEditDistance      = "tree-edit-distance"
+)
+
+var Algorithms = []string{
+	ExactHash,
+	CharacterNgramJaccard,
+	TokenNgramJaccard,
+	Winnowing,
+	GreedyStringTiling,
+	LCS,
+	ASTSubtree,
+	TreeEditDistance,
+}
+
+func Version(algorithm string) string {
+	return algorithm + "-1.0.0"
+}
+
+type File struct {
+	Path  string
+	Text  string
+	Lines int
+}
+
+type Document struct {
+	SubmissionKey string
+	Text          string
+	Tokens        []string
+	Syntax        []string
+	Files         []File
+}
+
+func Prepare(adapter language.Adapter, bundle storage.SourceBundle, representation string) (Document, error) {
+	files := append([]storage.SourceFile(nil), bundle.Files...)
+	sort.Slice(files, func(left, right int) bool { return files[left].Path < files[right].Path })
+	document := Document{SubmissionKey: bundle.SubmissionKey, Files: make([]File, 0, len(files))}
+	var text strings.Builder
+	for _, file := range files {
+		if !adapter.Accepts(file.Path) {
+			return Document{}, errors.New("source bundle contains a cross-language file")
+		}
+		normalized, err := adapter.Normalize(file.Path, file.Content, representation)
+		if err != nil {
+			return Document{}, err
+		}
+		syntax, err := adapter.Normalize(file.Path, file.Content, "syntax")
+		if err != nil {
+			return Document{}, err
+		}
+		text.WriteString(file.Path)
+		text.WriteByte(0)
+		text.WriteString(normalized)
+		text.WriteByte(0)
+		document.Tokens = append(document.Tokens, strings.Fields(normalized)...)
+		document.Syntax = append(document.Syntax, nodeKinds(syntax)...)
+		document.Files = append(document.Files, File{
+			Path: file.Path, Text: normalized, Lines: lineCount(string(file.Content)),
+		})
+	}
+	document.Text = text.String()
+	return document, nil
+}
+
+func Compare(algorithm string, left, right Document) (exacthash.Comparison, error) {
+	comparison := exacthash.Comparison{
+		LeftSubmissionKey: left.SubmissionKey, RightSubmissionKey: right.SubmissionKey,
+		Evidence: []exacthash.Evidence{},
+	}
+	var score float64
+	switch algorithm {
+	case ExactHash:
+		if left.Text == right.Text {
+			score = 1
+		}
+	case CharacterNgramJaccard:
+		score = jaccard(charNgrams(left.Text, 5), charNgrams(right.Text, 5))
+	case TokenNgramJaccard:
+		score = jaccard(tokenNgrams(left.Tokens, 5), tokenNgrams(right.Tokens, 5))
+	case Winnowing:
+		score = jaccard(fingerprints(left.Tokens, 5, 4), fingerprints(right.Tokens, 5, 4))
+	case GreedyStringTiling:
+		score = greedyStringTiling(left.Tokens, right.Tokens, 4)
+	case LCS:
+		score = lcsSimilarity(left.Tokens, right.Tokens, 600)
+	case ASTSubtree:
+		score = jaccard(tokenNgrams(left.Syntax, 3), tokenNgrams(right.Syntax, 3))
+	case TreeEditDistance:
+		score = editSimilarity(left.Syntax, right.Syntax, 500)
+	default:
+		return comparison, errors.New("unsupported comparison algorithm")
+	}
+	comparison.Score = clamp(score)
+	if comparison.Score > 0 {
+		comparison.Evidence = wholeFileEvidence(left, right)
+	}
+	return comparison, nil
+}
+
+func wholeFileEvidence(left, right Document) []exacthash.Evidence {
+	result := make([]exacthash.Evidence, 0, min(len(left.Files), len(right.Files)))
+	for leftIndex, leftFile := range left.Files {
+		if leftIndex >= len(right.Files) {
+			break
+		}
+		rightFile := right.Files[leftIndex]
+		result = append(result, exacthash.Evidence{
+			LeftPath: leftFile.Path, RightPath: rightFile.Path,
+			StartLine: 1, EndLine: min(leftFile.Lines, rightFile.Lines),
+		})
+	}
+	return result
+}
+
+func charNgrams(value string, size int) map[string]struct{} {
+	result := make(map[string]struct{})
+	runes := []rune(value)
+	if len(runes) == 0 {
+		return result
+	}
+	if len(runes) <= size {
+		result[string(runes)] = struct{}{}
+		return result
+	}
+	for index := 0; index+size <= len(runes); index++ {
+		result[string(runes[index:index+size])] = struct{}{}
+	}
+	return result
+}
+
+func tokenNgrams(tokens []string, size int) map[string]struct{} {
+	result := make(map[string]struct{})
+	if len(tokens) == 0 {
+		return result
+	}
+	if len(tokens) <= size {
+		result[strings.Join(tokens, "\x00")] = struct{}{}
+		return result
+	}
+	for index := 0; index+size <= len(tokens); index++ {
+		result[strings.Join(tokens[index:index+size], "\x00")] = struct{}{}
+	}
+	return result
+}
+
+func jaccard(left, right map[string]struct{}) float64 {
+	if len(left) == 0 && len(right) == 0 {
+		return 1
+	}
+	intersection := 0
+	for value := range left {
+		if _, found := right[value]; found {
+			intersection++
+		}
+	}
+	return float64(intersection) / float64(len(left)+len(right)-intersection)
+}
+
+func fingerprints(tokens []string, gramSize, windowSize int) map[string]struct{} {
+	grams := tokenNgramSequence(tokens, gramSize)
+	if len(grams) == 0 {
+		return map[string]struct{}{}
+	}
+	if len(grams) <= windowSize {
+		return map[string]struct{}{grams[0]: {}}
+	}
+	result := make(map[string]struct{})
+	for index := 0; index+windowSize <= len(grams); index++ {
+		minimum := grams[index]
+		for _, value := range grams[index+1 : index+windowSize] {
+			if fingerprintValue(value) <= fingerprintValue(minimum) {
+				minimum = value
+			}
+		}
+		result[minimum] = struct{}{}
+	}
+	return result
+}
+
+func tokenNgramSequence(tokens []string, size int) []string {
+	if len(tokens) == 0 {
+		return nil
+	}
+	if len(tokens) <= size {
+		return []string{strings.Join(tokens, "\x00")}
+	}
+	result := make([]string, 0, len(tokens)-size+1)
+	for index := 0; index+size <= len(tokens); index++ {
+		result = append(result, strings.Join(tokens[index:index+size], "\x00"))
+	}
+	return result
+}
+
+func fingerprintValue(value string) uint64 {
+	digest := sha256.Sum256([]byte(value))
+	return binary.BigEndian.Uint64(digest[:8])
+}
+
+func greedyStringTiling(left, right []string, minimumTile int) float64 {
+	left, right = limit(left, 1_200), limit(right, 1_200)
+	if len(left) == 0 && len(right) == 0 {
+		return 1
+	}
+	usedLeft, usedRight := make([]bool, len(left)), make([]bool, len(right))
+	covered := 0
+	for {
+		bestLength := minimumTile - 1
+		type match struct{ left, right, length int }
+		matches := make([]match, 0)
+		for leftIndex := range left {
+			if usedLeft[leftIndex] {
+				continue
+			}
+			for rightIndex := range right {
+				if usedRight[rightIndex] {
+					continue
+				}
+				length := 0
+				for leftIndex+length < len(left) && rightIndex+length < len(right) &&
+					!usedLeft[leftIndex+length] && !usedRight[rightIndex+length] &&
+					left[leftIndex+length] == right[rightIndex+length] {
+					length++
+				}
+				if length > bestLength {
+					bestLength, matches = length, []match{{leftIndex, rightIndex, length}}
+				} else if length == bestLength && length >= minimumTile {
+					matches = append(matches, match{leftIndex, rightIndex, length})
+				}
+			}
+		}
+		if bestLength < minimumTile {
+			break
+		}
+		for _, found := range matches {
+			overlaps := false
+			for offset := 0; offset < found.length; offset++ {
+				if usedLeft[found.left+offset] || usedRight[found.right+offset] {
+					overlaps = true
+					break
+				}
+			}
+			if overlaps {
+				continue
+			}
+			for offset := 0; offset < found.length; offset++ {
+				usedLeft[found.left+offset], usedRight[found.right+offset] = true, true
+			}
+			covered += found.length
+		}
+	}
+	return float64(covered) / float64(max(len(left), len(right)))
+}
+
+func lcsSimilarity(left, right []string, limitSize int) float64 {
+	left, right = limit(left, limitSize), limit(right, limitSize)
+	if len(left) == 0 && len(right) == 0 {
+		return 1
+	}
+	if len(left) == 0 || len(right) == 0 {
+		return 0
+	}
+	row := make([]int, len(right)+1)
+	for _, leftToken := range left {
+		previous := 0
+		for rightIndex, rightToken := range right {
+			current := row[rightIndex+1]
+			if leftToken == rightToken {
+				row[rightIndex+1] = previous + 1
+			} else {
+				row[rightIndex+1] = max(row[rightIndex+1], row[rightIndex])
+			}
+			previous = current
+		}
+	}
+	return float64(row[len(right)]) / float64(max(len(left), len(right)))
+}
+
+func editSimilarity(left, right []string, limitSize int) float64 {
+	left, right = limit(left, limitSize), limit(right, limitSize)
+	if len(left) == 0 && len(right) == 0 {
+		return 1
+	}
+	previous := make([]int, len(right)+1)
+	for index := range previous {
+		previous[index] = index
+	}
+	for leftIndex, leftToken := range left {
+		current := make([]int, len(right)+1)
+		current[0] = leftIndex + 1
+		for rightIndex, rightToken := range right {
+			cost := 0
+			if leftToken != rightToken {
+				cost = 1
+			}
+			current[rightIndex+1] = min(min(previous[rightIndex+1]+1, current[rightIndex]+1), previous[rightIndex]+cost)
+		}
+		previous = current
+	}
+	return 1 - float64(previous[len(right)])/float64(max(len(left), len(right)))
+}
+
+func nodeKinds(value string) []string {
+	result := make([]string, 0)
+	for index := 0; index < len(value); index++ {
+		if value[index] != '(' {
+			continue
+		}
+		start := index + 1
+		for index+1 < len(value) && ((value[index+1] >= 'a' && value[index+1] <= 'z') || (value[index+1] >= 'A' && value[index+1] <= 'Z') || value[index+1] == '_') {
+			index++
+		}
+		if start < index+1 {
+			result = append(result, value[start:index+1])
+		}
+	}
+	return result
+}
+
+func lineCount(value string) int {
+	if value == "" {
+		return 0
+	}
+	return strings.Count(value, "\n") + 1
+}
+func limit(values []string, size int) []string {
+	if len(values) <= size {
+		return values
+	}
+	return values[:size]
+}
+func clamp(value float64) float64 { return math.Max(0, math.Min(1, value)) }
+func min(left, right int) int {
+	if left < right {
+		return left
+	}
+	return right
+}
+func max(left, right int) int {
+	if left > right {
+		return left
+	}
+	return right
+}

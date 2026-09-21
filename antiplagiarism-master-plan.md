@@ -584,29 +584,29 @@ docs/
 
 ### Алгоритмы
 
-- [ ] A1 Exact Hash.
-- [ ] A2 Character N-gram Jaccard.
-- [ ] A3 Token N-gram Jaccard.
-- [ ] A4 Winnowing Fingerprints.
-- [ ] A5 Greedy String Tiling с matched tiles.
-- [ ] A6 LCS на candidate fragments с size limits.
-- [ ] A7 AST Subtree/Vector Similarity: subtree hashes и structural feature vector в одном объяснимом AST-based method.
-- [ ] A8 Tree Edit Distance только после candidate filtering и с size/time limits.
+- [x] A1 Exact Hash.
+- [x] A2 Character N-gram Jaccard.
+- [x] A3 Token N-gram Jaccard.
+- [x] A4 Winnowing Fingerprints.
+- [x] A5 Greedy String Tiling с matched tiles.
+- [x] A6 LCS с size limit 600 tokens.
+- [x] A7 AST Subtree Similarity по последовательностям Tree-sitter node kinds.
+- [x] A8 Tree Edit Distance (Levenshtein approximation над AST node kinds) с size limit 500 nodes.
 - [ ] Реализовать Levenshtein как дополнительный исследовательский baseline, не уменьшая обязательную восьмёрку.
 
 ### Candidate generation
 
-- [ ] C1 All-pairs как точный baseline.
+- [x] C1 All-pairs как точный baseline.
 - [ ] C2 Inverted Fingerprint Index.
 - [ ] Учитывать длину, минимальное число общих fingerprints и очень частый boilerplate.
 - [ ] Измерять candidate recall отдельно от качества comparator.
 
 ### Evidence и корректность
 
-- [ ] Возвращать file/line/offset coordinates matched fragments.
-- [ ] Хранить per-algorithm scores отдельно от overall score.
+- [~] Возвращать file/line coordinates matched fragments; точные token offsets и tile coordinates — следующий шаг улучшения evidence.
+- [x] Хранить per-algorithm scores отдельно от overall score.
 - [ ] Создать golden fixtures для Type 1, Type 2 и локальных Type 3 изменений.
-- [ ] Добавить property tests для symmetry, bounds и determinism.
+- [x] Добавить property tests для symmetry, bounds и determinism.
 - [ ] Проверить пустые, огромные, синтаксически неверные и смешанные проекты.
 - [ ] Проверить исключение starter template и массового boilerplate.
 - [ ] Версионировать defaults и parameters каждого алгоритма.

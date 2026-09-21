@@ -829,6 +829,29 @@ textarea:focus {
   justify-content: space-between;
   gap: 12px;
 }
+
+.algorithm-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  margin: 0.8rem 0;
+  font-size: 0.78rem;
+}
+
+.algorithm-scores div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.algorithm-scores dt,
+.algorithm-scores dd {
+  margin: 0;
+}
+
+.algorithm-scores dt {
+  color: var(--muted);
+}
 .analysis-status > small,
 .analysis-job small,
 .analysis-results p {

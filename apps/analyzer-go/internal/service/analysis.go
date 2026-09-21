@@ -18,6 +18,7 @@ import (
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/cache"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/exacthash"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/similarity"
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -107,7 +108,7 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	if len(keys) < 2 {
 		return status.Error(codes.InvalidArgument, "at least two source bundle object keys are required")
 	}
-	representation, err := exactHashRepresentation(request.GetAlgorithms())
+	algorithm, representation, err := algorithmConfiguration(request.GetAlgorithms())
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -175,24 +176,39 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_NORMALIZING, 60, "Versioned artifacts prepared", "", ""); err != nil {
 		return err
 	}
+	documents := make([]similarity.Document, len(bundles))
+	for index, bundle := range bundles {
+		if ctx.Err() != nil {
+			return service.canceled(emit, &terminal)
+		}
+		document, documentErr := similarity.Prepare(adapter, bundle, representation)
+		if documentErr != nil {
+			return service.failed(emit, "PREPROCESSING_FAILED", documentErr)
+		}
+		documents[index] = document
+	}
 
 	comparisons := make([]exacthash.Comparison, 0, len(prepared)*(len(prepared)-1)/2)
-	for left := 0; left < len(prepared); left++ {
-		for right := left + 1; right < len(prepared); right++ {
+	for left := 0; left < len(documents); left++ {
+		for right := left + 1; right < len(documents); right++ {
 			if ctx.Err() != nil {
 				return service.canceled(emit, &terminal)
 			}
-			comparisons = append(comparisons, exacthash.Compare(prepared[left], prepared[right]))
+			comparison, compareErr := similarity.Compare(algorithm, documents[left], documents[right])
+			if compareErr != nil {
+				return service.failed(emit, "COMPARISON_FAILED", compareErr)
+			}
+			comparisons = append(comparisons, comparison)
 		}
 	}
-	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPARING, 80, "Exact Hash comparisons completed", "", ""); err != nil {
+	if err := emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_COMPARING, 80, algorithm+" comparisons completed", "", ""); err != nil {
 		return err
 	}
 
 	artifact := ResultArtifact{
 		SchemaVersion: 1, AnalyzerVersion: AnalyzerVersion, ParserVersion: language.ParserVersion,
-		NormalizationVersion: language.NormalizationVersion, Algorithm: "exact-hash",
-		AlgorithmVersion: exacthash.Version, Representation: representation, RunID: request.GetRunId(),
+		NormalizationVersion: language.NormalizationVersion, Algorithm: algorithm,
+		AlgorithmVersion: similarity.Version(algorithm), Representation: representation, RunID: request.GetRunId(),
 		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano), Submissions: prepared, Comparisons: comparisons,
 	}
 	payload, err := json.Marshal(artifact)
@@ -205,12 +221,12 @@ func (service *Analysis) RunAnalysis(request *analysisv1.AnalysisRequest, stream
 		AlgorithmVersion     string                         `json:"algorithmVersion"`
 		Representation       string                         `json:"representation"`
 		Submissions          []exacthash.SubmissionArtifact `json:"submissions"`
-	}{language.ParserVersion, language.NormalizationVersion, exacthash.Version, representation, prepared})
+	}{language.ParserVersion, language.NormalizationVersion, similarity.Version(algorithm), representation, prepared})
 	if err != nil {
 		return service.failed(emit, "ARTIFACT_IDENTITY_FAILED", err)
 	}
 	digest := sha256.Sum256(identity)
-	objectKey := fmt.Sprintf("%s/exact-hash-%s.json.gz", prefix, hex.EncodeToString(digest[:]))
+	objectKey := fmt.Sprintf("%s/%s-%s.json.gz", prefix, algorithm, hex.EncodeToString(digest[:]))
 	if _, err := service.store.WriteArtifact(ctx, objectKey, payload); err != nil {
 		if errors.Is(err, context.Canceled) {
 			return service.canceled(emit, &terminal)
@@ -314,22 +330,46 @@ func (service *Analysis) failed(emit func(analysisv1.AnalysisStage, uint32, stri
 	return emit(analysisv1.AnalysisStage_ANALYSIS_STAGE_FAILED, 0, "Analysis failed", "", code)
 }
 
-func exactHashRepresentation(configurations []*analysisv1.AlgorithmConfiguration) (string, error) {
+func algorithmConfiguration(configurations []*analysisv1.AlgorithmConfiguration) (string, string, error) {
 	if len(configurations) != 1 {
-		return "", errors.New("exactly one algorithm configuration is required per analysis job")
+		return "", "", errors.New("exactly one algorithm configuration is required per analysis job")
 	}
 	configuration := configurations[0]
-	if configuration.GetId() != analysisv1.AlgorithmId_ALGORITHM_ID_EXACT_HASH {
-		return "", errors.New("only Exact Hash is executable in this analyzer version")
+	algorithm, found := mapAlgorithm(configuration.GetId())
+	if !found {
+		return "", "", errors.New("unsupported comparison algorithm")
 	}
 	representation := configuration.GetParameters()["representation"]
 	if representation == "" {
 		representation = "compact"
 	}
 	if representation != "raw" && representation != "compact" && representation != "tokens" && representation != "syntax" {
-		return "", errors.New("unsupported Exact Hash representation")
+		return "", "", errors.New("unsupported normalization representation")
 	}
-	return representation, nil
+	return algorithm, representation, nil
+}
+
+func mapAlgorithm(value analysisv1.AlgorithmId) (string, bool) {
+	switch value {
+	case analysisv1.AlgorithmId_ALGORITHM_ID_EXACT_HASH:
+		return similarity.ExactHash, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_CHARACTER_NGRAM_JACCARD:
+		return similarity.CharacterNgramJaccard, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_TOKEN_NGRAM_JACCARD:
+		return similarity.TokenNgramJaccard, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_WINNOWING:
+		return similarity.Winnowing, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_GREEDY_STRING_TILING:
+		return similarity.GreedyStringTiling, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_LONGEST_COMMON_SUBSEQUENCE:
+		return similarity.LCS, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_AST_SUBTREE:
+		return similarity.ASTSubtree, true
+	case analysisv1.AlgorithmId_ALGORITHM_ID_TREE_EDIT_DISTANCE:
+		return similarity.TreeEditDistance, true
+	default:
+		return "", false
+	}
 }
 
 func languageID(value analysisv1.ProgrammingLanguage) string {
