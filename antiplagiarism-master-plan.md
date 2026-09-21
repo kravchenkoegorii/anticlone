@@ -607,7 +607,7 @@ docs/
 - [x] Хранить per-algorithm scores отдельно от overall score.
 - [x] Создать golden fixtures для Type 1, Type 2 и локальных Type 3 изменений.
 - [x] Добавить property tests для symmetry, bounds и determinism.
-- [ ] Проверить пустые, огромные, синтаксически неверные и смешанные проекты.
+- [x] Проверить пустые, огромные, синтаксически неверные и смешанные проекты.
 - [x] Проверить исключение starter template и массового boilerplate.
 - [x] Версионировать defaults и parameters каждого алгоритма; сохранять их в БД, gRPC request и result artifact.
 

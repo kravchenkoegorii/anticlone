@@ -1,6 +1,8 @@
 package similarity
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
@@ -11,6 +13,55 @@ func document(key, text string, tokens, syntax []string) Document {
 	return Document{
 		SubmissionKey: key, Text: text, Tokens: tokens, Syntax: syntax,
 		Files: []File{{Path: "main.ts", Text: text, Lines: 3}},
+	}
+}
+
+func TestEmptyDocumentsStayBoundedForEveryAlgorithm(t *testing.T) {
+	t.Parallel()
+	left := document("alice", "", nil, nil)
+	right := document("bob", "", nil, nil)
+	for _, algorithm := range Algorithms {
+		comparison, err := Compare(algorithm, left, right)
+		if err != nil || comparison.Score < 0 || comparison.Score > 1 {
+			t.Fatalf("%s empty comparison = %#v, %v", algorithm, comparison, err)
+		}
+	}
+}
+
+func TestLargeInputsRespectAlgorithmLimits(t *testing.T) {
+	t.Parallel()
+	leftTokens, rightTokens := make([]string, 10_000), make([]string, 10_000)
+	for index := range leftTokens {
+		leftTokens[index] = fmt.Sprintf("left-%d", index)
+		rightTokens[index] = fmt.Sprintf("right-%d", index)
+	}
+	parameters := DefaultParameters()
+	parameters.LCSMaxTokens = 100
+	parameters.TreeEditMaxNodes = 100
+	parameters.LevenshteinMaxRunes = 100
+	left := document("alice", strings.Join(leftTokens, " "), leftTokens, leftTokens)
+	right := document("bob", strings.Join(rightTokens, " "), rightTokens, rightTokens)
+	for _, algorithm := range []string{LCS, TreeEditDistance, Levenshtein} {
+		comparison, err := CompareWithParameters(algorithm, left, right, parameters)
+		if err != nil || comparison.Score < 0 || comparison.Score > 1 {
+			t.Fatalf("%s large comparison = %#v, %v", algorithm, comparison, err)
+		}
+	}
+}
+
+func TestInvalidSyntaxIsRetainedButMixedLanguageBundleIsRejected(t *testing.T) {
+	t.Parallel()
+	adapter := language.Registry()["typescript"]
+	invalid := storage.SourceBundle{SubmissionKey: "invalid", Files: []storage.SourceFile{{Path: "main.ts", Content: []byte("function broken( {")}}}
+	if _, err := Prepare(adapter, invalid, "tokens"); err != nil {
+		t.Fatalf("syntax errors should remain analyzable: %v", err)
+	}
+	mixed := storage.SourceBundle{SubmissionKey: "mixed", Files: []storage.SourceFile{
+		{Path: "main.ts", Content: []byte("export const value = 1")},
+		{Path: "helper.py", Content: []byte("value = 1")},
+	}}
+	if _, err := Prepare(adapter, mixed, "tokens"); err == nil {
+		t.Fatal("cross-language file must be rejected by the selected adapter")
 	}
 }
 
