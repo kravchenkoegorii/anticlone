@@ -242,8 +242,16 @@ export class AnalysisService implements OnModuleDestroy {
     });
   }
 
-  private representation(value: string | undefined): 'raw' | 'compact' | 'tokens' | 'syntax' {
-    return value === 'raw' || value === 'compact' || value === 'syntax' ? value : 'tokens';
+  private representation(
+    value: string | undefined,
+  ): 'raw' | 'formatted' | 'tokens' | 'blind' | 'consistent' | 'syntax' {
+    return value === 'raw' ||
+      value === 'formatted' ||
+      value === 'blind' ||
+      value === 'consistent' ||
+      value === 'syntax'
+      ? value
+      : 'tokens';
   }
 
   private json<T>(value: T): T {

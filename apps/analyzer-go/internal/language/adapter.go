@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unsafe"
 
@@ -117,9 +118,10 @@ func (adapter *treeSitterAdapter) Normalize(
 ) (string, error) {
 	text := strings.ReplaceAll(string(source), "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
+	withoutComments := stripComments(text, adapter.id)
 	switch representation {
-	case "", "compact":
-		return strings.Join(strings.Fields(text), " "), nil
+	case "", "compact", "formatted":
+		return strings.Join(strings.Fields(withoutComments), " "), nil
 	case "raw":
 		lines := strings.Split(text, "\n")
 		for index := range lines {
@@ -127,19 +129,107 @@ func (adapter *treeSitterAdapter) Normalize(
 		}
 		return strings.TrimSpace(strings.Join(lines, "\n")), nil
 	case "tokens":
-		return strings.Join(tokenPattern.FindAllString(text, -1), " "), nil
+		return strings.Join(tokenPattern.FindAllString(withoutComments, -1), " "), nil
+	case "blind":
+		return strings.Join(normalizeTokens(tokenPattern.FindAllString(withoutComments, -1), false), " "), nil
+	case "consistent":
+		return strings.Join(normalizeTokens(tokenPattern.FindAllString(withoutComments, -1), true), " "), nil
 	case "syntax":
 		parsed, err := adapter.Parse(path, source)
 		if err != nil {
 			return "", err
 		}
-		return parsed.SExpression, nil
+		return strings.Join(syntaxKindPattern.FindAllString(parsed.SExpression, -1), " "), nil
 	default:
 		return "", errors.New("unsupported normalization representation")
 	}
 }
 
 var tokenPattern = regexp.MustCompile(`(?m)[\p{L}_$][\p{L}\p{N}_$]*|\d+(?:\.\d+)?|==?=?|!=?=?|=>|<=|>=|&&|\|\||\S`)
+var identifierPattern = regexp.MustCompile(`^[\p{L}_$][\p{L}\p{N}_$]*$`)
+var numberPattern = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
+var syntaxKindPattern = regexp.MustCompile(`\([A-Za-z_]+`)
+
+var keywords = map[string]struct{}{"as": {}, "break": {}, "case": {}, "catch": {}, "class": {}, "const": {}, "continue": {}, "def": {}, "else": {}, "export": {}, "extends": {}, "false": {}, "final": {}, "for": {}, "func": {}, "function": {}, "if": {}, "import": {}, "in": {}, "interface": {}, "let": {}, "new": {}, "nil": {}, "null": {}, "package": {}, "private": {}, "public": {}, "return": {}, "static": {}, "struct": {}, "switch": {}, "this": {}, "throw": {}, "true": {}, "try": {}, "type": {}, "var": {}, "void": {}, "while": {}}
+
+func normalizeTokens(tokens []string, consistent bool) []string {
+	result := make([]string, 0, len(tokens))
+	identifiers := make(map[string]int)
+	nextIdentifier := 1
+	for _, token := range tokens {
+		if numberPattern.MatchString(token) {
+			result = append(result, "NUMBER")
+			continue
+		}
+		if !identifierPattern.MatchString(token) {
+			result = append(result, token)
+			continue
+		}
+		if _, keyword := keywords[token]; keyword {
+			result = append(result, token)
+			continue
+		}
+		if !consistent {
+			result = append(result, "ID")
+			continue
+		}
+		index, found := identifiers[token]
+		if !found {
+			index, identifiers[token] = nextIdentifier, nextIdentifier
+			nextIdentifier++
+		}
+		result = append(result, "ID_"+strconv.Itoa(index))
+	}
+	return result
+}
+
+func stripComments(text, language string) string {
+	var result strings.Builder
+	for index := 0; index < len(text); {
+		if text[index] == '"' || text[index] == '\'' || text[index] == '`' {
+			quote := text[index]
+			result.WriteByte(text[index])
+			index++
+			for index < len(text) {
+				result.WriteByte(text[index])
+				if text[index] == '\\' && index+1 < len(text) {
+					index++
+					result.WriteByte(text[index])
+				} else if text[index] == quote {
+					index++
+					break
+				}
+				index++
+			}
+			continue
+		}
+		if index+1 < len(text) && text[index:index+2] == "//" {
+			for index < len(text) && text[index] != '\n' {
+				index++
+			}
+			continue
+		}
+		if index+1 < len(text) && text[index:index+2] == "/*" {
+			index += 2
+			for index+1 < len(text) && text[index:index+2] != "*/" {
+				index++
+			}
+			if index+1 < len(text) {
+				index += 2
+			}
+			continue
+		}
+		if language == "python" && text[index] == '#' {
+			for index < len(text) && text[index] != '\n' {
+				index++
+			}
+			continue
+		}
+		result.WriteByte(text[index])
+		index++
+	}
+	return result.String()
+}
 
 func functionBoundaries(root *treesitter.Node) []FunctionBoundary {
 	boundaries := make([]FunctionBoundary, 0)

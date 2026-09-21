@@ -105,7 +105,9 @@ export function AnalysisDialog({
                 onChange={(event) => setRepresentation(event.target.value)}
               >
                 <option value="tokens">Lexical tokens</option>
-                <option value="compact">Compact text</option>
+                <option value="formatted">Formatted, comment-free text</option>
+                <option value="blind">Blind identifier normalization</option>
+                <option value="consistent">Consistent identifier normalization</option>
                 <option value="syntax">Syntax tree</option>
                 <option value="raw">Raw text</option>
               </select>

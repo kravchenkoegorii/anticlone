@@ -54,3 +54,25 @@ func TestNormalizeSupportsVersionedRepresentations(t *testing.T) {
 		t.Fatalf("token normalization = %q", tokens)
 	}
 }
+
+func TestNormalizeRemovesCommentsAndPreservesIdentifierRelationships(t *testing.T) {
+	t.Parallel()
+	adapter := Registry()["typescript"]
+	source := []byte("// visible comment\nconst total = 17; /* remove */ return total;\n")
+	formatted, err := adapter.Normalize("main.ts", source, "formatted")
+	if err != nil || formatted != "const total = 17; return total;" {
+		t.Fatalf("formatted = %q, %v", formatted, err)
+	}
+	blind, err := adapter.Normalize("main.ts", source, "blind")
+	if err != nil || blind != "const ID = NUMBER ; return ID ;" {
+		t.Fatalf("blind = %q, %v", blind, err)
+	}
+	consistent, err := adapter.Normalize("main.ts", source, "consistent")
+	if err != nil || consistent != "const ID_1 = NUMBER ; return ID_1 ;" {
+		t.Fatalf("consistent = %q, %v", consistent, err)
+	}
+	syntax, err := adapter.Normalize("main.ts", source, "syntax")
+	if err != nil || syntax == "" {
+		t.Fatalf("syntax = %q, %v", syntax, err)
+	}
+}

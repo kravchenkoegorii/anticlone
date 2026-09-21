@@ -343,7 +343,7 @@ func algorithmConfiguration(configurations []*analysisv1.AlgorithmConfiguration)
 	if representation == "" {
 		representation = "compact"
 	}
-	if representation != "raw" && representation != "compact" && representation != "tokens" && representation != "syntax" {
+	if representation != "raw" && representation != "compact" && representation != "formatted" && representation != "tokens" && representation != "blind" && representation != "consistent" && representation != "syntax" {
 		return "", "", errors.New("unsupported normalization representation")
 	}
 	return algorithm, representation, nil

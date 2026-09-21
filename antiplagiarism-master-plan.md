@@ -574,12 +574,12 @@ docs/
 
 Все алгоритмы реализуются один раз над общими представлениями `TextDocument`, `TokenStream` и `SyntaxTree`. Language adapters для JavaScript/TypeScript, Python, Java и Go только производят эти представления. Сравнение выполняется внутри одного языка; параметры и thresholds могут иметь language-specific defaults.
 
-- [ ] Raw text.
-- [ ] Formatted/comment-free text.
-- [ ] Lexical tokens.
-- [ ] Blind normalization.
-- [ ] Consistent normalization.
-- [ ] AST без несущественной пунктуации.
+- [x] Raw text.
+- [x] Formatted/comment-free text.
+- [x] Lexical tokens.
+- [x] Blind normalization.
+- [x] Consistent normalization.
+- [x] AST без несущественной пунктуации.
 - [ ] Гранулярность project/file/function, где она применима.
 
 ### Алгоритмы
