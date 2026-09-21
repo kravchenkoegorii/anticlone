@@ -19,7 +19,7 @@ import (
 
 const (
 	ParserVersion        = "tree-sitter-adapters-2026-09-21.1"
-	NormalizationVersion = "normalization-2026-09-21.1"
+	NormalizationVersion = "normalization-2026-09-22.2"
 )
 
 type FunctionBoundary struct {

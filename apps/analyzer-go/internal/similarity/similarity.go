@@ -42,9 +42,18 @@ func Version(algorithm string) string {
 }
 
 type File struct {
-	Path  string
-	Text  string
-	Lines int
+	Path      string
+	Text      string
+	Lines     int
+	Functions []Function
+}
+
+type Function struct {
+	Text      string
+	Tokens    []string
+	Syntax    []string
+	StartLine int
+	EndLine   int
 }
 
 type Document struct {
@@ -78,9 +87,30 @@ func Prepare(adapter language.Adapter, bundle storage.SourceBundle, representati
 		text.WriteByte(0)
 		document.Tokens = append(document.Tokens, strings.Fields(normalized)...)
 		document.Syntax = append(document.Syntax, nodeKinds(syntax)...)
-		document.Files = append(document.Files, File{
-			Path: file.Path, Text: normalized, Lines: lineCount(string(file.Content)),
-		})
+		parsed, err := adapter.Parse(file.Path, file.Content)
+		if err != nil {
+			return Document{}, err
+		}
+		preparedFile := File{Path: file.Path, Text: normalized, Lines: lineCount(string(file.Content))}
+		sourceLines := strings.Split(strings.ReplaceAll(string(file.Content), "\r\n", "\n"), "\n")
+		for _, boundary := range parsed.Functions {
+			start, end := int(boundary.StartLine), int(boundary.EndLine)
+			if start < 1 || end < start || start > len(sourceLines) {
+				continue
+			}
+			end = min(end, len(sourceLines))
+			fragment := strings.Join(sourceLines[start-1:end], "\n")
+			functionText, normalizeErr := adapter.Normalize(file.Path, []byte(fragment), representation)
+			if normalizeErr != nil {
+				continue
+			}
+			functionSyntax, syntaxErr := adapter.Normalize(file.Path, []byte(fragment), "syntax")
+			if syntaxErr != nil {
+				continue
+			}
+			preparedFile.Functions = append(preparedFile.Functions, Function{Text: functionText, Tokens: strings.Fields(functionText), Syntax: nodeKinds(functionSyntax), StartLine: start, EndLine: end})
+		}
+		document.Files = append(document.Files, preparedFile)
 	}
 	document.Text = text.String()
 	return document, nil
@@ -128,6 +158,9 @@ func CompareScoped(algorithm string, left, right Document, scope string) (exacth
 	if scope == "" || scope == "project" {
 		return Compare(algorithm, left, right)
 	}
+	if scope == "function" {
+		return compareFunctions(algorithm, left, right)
+	}
 	if scope != "file" {
 		return exacthash.Comparison{}, errors.New("unsupported comparison scope")
 	}
@@ -162,6 +195,68 @@ func CompareScoped(algorithm string, left, right Document, scope string) (exacth
 	return result, nil
 }
 
+func compareFunctions(algorithm string, left, right Document) (exacthash.Comparison, error) {
+	type located struct {
+		file     File
+		function Function
+		index    int
+	}
+	leftFunctions, rightFunctions := make([]located, 0), make([]located, 0)
+	for _, file := range left.Files {
+		for _, function := range file.Functions {
+			leftFunctions = append(leftFunctions, located{file, function, len(leftFunctions)})
+		}
+	}
+	for _, file := range right.Files {
+		for _, function := range file.Functions {
+			rightFunctions = append(rightFunctions, located{file, function, len(rightFunctions)})
+		}
+	}
+	result := exacthash.Comparison{LeftSubmissionKey: left.SubmissionKey, RightSubmissionKey: right.SubmissionKey, Evidence: []exacthash.Evidence{}}
+	if len(leftFunctions) == 0 || len(rightFunctions) == 0 {
+		return result, nil
+	}
+	type candidate struct {
+		left, right int
+		score       float64
+		evidence    []exacthash.Evidence
+	}
+	candidates := make([]candidate, 0, len(leftFunctions)*len(rightFunctions))
+	for leftIndex, leftFunction := range leftFunctions {
+		for rightIndex, rightFunction := range rightFunctions {
+			comparison, err := Compare(algorithm, functionDocument(left.SubmissionKey, leftFunction.file.Path, leftFunction.function), functionDocument(right.SubmissionKey, rightFunction.file.Path, rightFunction.function))
+			if err != nil {
+				return result, err
+			}
+			for index := range comparison.Evidence {
+				comparison.Evidence[index].StartLine += leftFunction.function.StartLine - 1
+				comparison.Evidence[index].EndLine += leftFunction.function.StartLine - 1
+				comparison.Evidence[index].RightStartLine += rightFunction.function.StartLine - 1
+				comparison.Evidence[index].RightEndLine += rightFunction.function.StartLine - 1
+			}
+			candidates = append(candidates, candidate{leftIndex, rightIndex, comparison.Score, comparison.Evidence})
+		}
+	}
+	sort.SliceStable(candidates, func(a, b int) bool { return candidates[a].score > candidates[b].score })
+	usedLeft, usedRight := make(map[int]bool), make(map[int]bool)
+	for _, candidate := range candidates {
+		if usedLeft[candidate.left] || usedRight[candidate.right] {
+			continue
+		}
+		usedLeft[candidate.left], usedRight[candidate.right] = true, true
+		result.Score += candidate.score
+		if candidate.score > 0 {
+			result.Evidence = append(result.Evidence, candidate.evidence...)
+		}
+	}
+	result.Score = result.Score / float64(max(len(leftFunctions), len(rightFunctions)))
+	return result, nil
+}
+
+func functionDocument(submissionKey, path string, function Function) Document {
+	return Document{SubmissionKey: submissionKey, Text: function.Text, Tokens: function.Tokens, Syntax: function.Syntax, Files: []File{{Path: path, Text: function.Text, Lines: function.EndLine - function.StartLine + 1}}}
+}
+
 func wholeFileEvidence(left, right Document) []exacthash.Evidence {
 	result := make([]exacthash.Evidence, 0, min(len(left.Files), len(right.Files)))
 	for leftIndex, leftFile := range left.Files {
@@ -169,10 +264,29 @@ func wholeFileEvidence(left, right Document) []exacthash.Evidence {
 			break
 		}
 		rightFile := right.Files[leftIndex]
-		result = append(result, exacthash.Evidence{
-			LeftPath: leftFile.Path, RightPath: rightFile.Path,
-			StartLine: 1, EndLine: min(leftFile.Lines, rightFile.Lines),
-		})
+		result = append(result, matchingLineEvidence(leftFile, rightFile)...)
+	}
+	return result
+}
+
+func matchingLineEvidence(left, right File) []exacthash.Evidence {
+	leftLines, rightLines := strings.Split(left.Text, "\n"), strings.Split(right.Text, "\n")
+	result := make([]exacthash.Evidence, 0)
+	for leftIndex := 0; leftIndex < len(leftLines); leftIndex++ {
+		for rightIndex := 0; rightIndex < len(rightLines); rightIndex++ {
+			if strings.TrimSpace(leftLines[leftIndex]) == "" || leftLines[leftIndex] != rightLines[rightIndex] {
+				continue
+			}
+			length := 0
+			for leftIndex+length < len(leftLines) && rightIndex+length < len(rightLines) && leftLines[leftIndex+length] == rightLines[rightIndex+length] {
+				length++
+			}
+			if length > 0 {
+				result = append(result, exacthash.Evidence{LeftPath: left.Path, RightPath: right.Path, StartLine: leftIndex + 1, EndLine: leftIndex + length, RightStartLine: rightIndex + 1, RightEndLine: rightIndex + length})
+				leftIndex += length - 1
+				break
+			}
+		}
 	}
 	return result
 }

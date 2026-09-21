@@ -78,6 +78,35 @@ func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
 	}
 }
 
+func TestEvidenceKeepsIndependentLineCoordinates(t *testing.T) {
+	t.Parallel()
+	left := Document{SubmissionKey: "alice", Files: []File{{Path: "main.ts", Text: "first\nshared\nlast", Lines: 3}}}
+	right := Document{SubmissionKey: "bob", Files: []File{{Path: "main.ts", Text: "header\nextra\nshared\nfooter", Lines: 4}}}
+	comparison, err := Compare(CharacterNgramJaccard, left, right)
+	if err != nil || len(comparison.Evidence) != 1 {
+		t.Fatalf("comparison = %#v, %v", comparison, err)
+	}
+	evidence := comparison.Evidence[0]
+	if evidence.StartLine != 2 || evidence.EndLine != 2 || evidence.RightStartLine != 3 || evidence.RightEndLine != 3 {
+		t.Fatalf("evidence = %#v", evidence)
+	}
+}
+
+func TestFunctionScopeMatchesMovedFunctionAndOffsetsEvidence(t *testing.T) {
+	t.Parallel()
+	leftFunction := Function{Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 5, EndLine: 6}
+	rightFunction := Function{Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 12, EndLine: 13}
+	left := Document{SubmissionKey: "alice", Files: []File{{Path: "a.ts", Functions: []Function{leftFunction}}}}
+	right := Document{SubmissionKey: "bob", Files: []File{{Path: "b.ts", Functions: []Function{rightFunction}}}}
+	comparison, err := CompareScoped(ExactHash, left, right, "function")
+	if err != nil || comparison.Score != 1 || len(comparison.Evidence) != 1 {
+		t.Fatalf("function scope = %#v, %v", comparison, err)
+	}
+	if comparison.Evidence[0].StartLine != 5 || comparison.Evidence[0].RightStartLine != 12 {
+		t.Fatalf("evidence = %#v", comparison.Evidence[0])
+	}
+}
+
 func TestGoldenCloneFixtures(t *testing.T) {
 	t.Parallel()
 	adapter := language.Registry()["typescript"]

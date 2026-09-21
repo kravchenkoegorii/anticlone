@@ -30,10 +30,12 @@ type SubmissionArtifact struct {
 }
 
 type Evidence struct {
-	LeftPath  string `json:"leftPath"`
-	RightPath string `json:"rightPath"`
-	StartLine int    `json:"startLine"`
-	EndLine   int    `json:"endLine"`
+	LeftPath       string `json:"leftPath"`
+	RightPath      string `json:"rightPath"`
+	StartLine      int    `json:"startLine"`
+	EndLine        int    `json:"endLine"`
+	RightStartLine int    `json:"rightStartLine,omitempty"`
+	RightEndLine   int    `json:"rightEndLine,omitempty"`
 }
 
 type Comparison struct {

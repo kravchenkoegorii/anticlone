@@ -23,6 +23,8 @@ export interface AnalysisArtifact {
       rightPath: string;
       startLine: number;
       endLine: number;
+      rightStartLine?: number;
+      rightEndLine?: number;
     }[];
   }[];
 }

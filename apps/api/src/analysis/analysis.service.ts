@@ -182,7 +182,11 @@ export class AnalysisService implements OnModuleDestroy {
     };
     return this.create(userId, original.assignmentId, {
       representation: this.representation(configuration.algorithms?.[0]?.representation),
-      scope: configuration.algorithms?.[0]?.scope === 'file' ? 'file' : 'project',
+      scope:
+        configuration.algorithms?.[0]?.scope === 'file' ||
+        configuration.algorithms?.[0]?.scope === 'function'
+          ? configuration.algorithms[0].scope
+          : 'project',
     }).then(async (created) => {
       await this.prisma.client.$transaction([
         this.prisma.client.analysisRun.update({

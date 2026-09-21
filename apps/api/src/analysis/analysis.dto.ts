@@ -6,8 +6,8 @@ export class CreateAnalysisRunDto {
   representation?: 'raw' | 'formatted' | 'tokens' | 'blind' | 'consistent' | 'syntax';
 
   @IsOptional()
-  @IsIn(['project', 'file'])
-  scope?: 'project' | 'file';
+  @IsIn(['project', 'file', 'function'])
+  scope?: 'project' | 'file' | 'function';
 }
 
 export class RetryAnalysisRunDto {

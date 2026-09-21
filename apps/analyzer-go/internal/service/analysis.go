@@ -25,7 +25,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const AnalyzerVersion = "0.2.0"
+const AnalyzerVersion = "0.3.0"
 
 type ResultArtifact struct {
 	SchemaVersion        int                            `json:"schemaVersion"`
@@ -350,7 +350,7 @@ func algorithmConfiguration(configurations []*analysisv1.AlgorithmConfiguration)
 	if scope == "" {
 		scope = "project"
 	}
-	if scope != "project" && scope != "file" {
+	if scope != "project" && scope != "file" && scope != "function" {
 		return "", "", "", errors.New("unsupported comparison scope")
 	}
 	return algorithm, representation, scope, nil

@@ -119,6 +119,7 @@ export function AnalysisDialog({
               <select value={scope} onChange={(event) => setScope(event.target.value)}>
                 <option value="project">Whole project</option>
                 <option value="file">Matching file paths</option>
+                <option value="function">Functions and methods</option>
               </select>
             </label>
             {error !== undefined && <div className="error">{error}</div>}

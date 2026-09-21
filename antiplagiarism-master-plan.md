@@ -543,12 +543,12 @@ docs/
 ### Задачи
 
 - [x] Создать BullMQ queues и отдельные concurrency settings.
-- [x] Реализовать coarse-grained algorithm job без job на каждую пару; Exact Hash получает весь набор submissions одним вызовом.
-- [~] Передавать настраиваемый размер candidate batch в job configuration; реальное разбиение кандидатов появится вместе с C2 inverted index на этапе 9.
+- [x] Реализовать coarse-grained algorithm job без job на каждую пару; каждый из восьми алгоритмов получает весь набор submissions одним вызовом.
+- [x] Передавать настраиваемый размер candidate batch в job configuration; C2 inverted index строит детерминированные candidate batches.
 - [x] Делать job handlers идемпотентными: deterministic queue job ID, атомарный claim и upsert проекции результатов.
 - [x] Реализовать retry/backoff и классификацию retryable/non-retryable errors.
 - [x] Сохранять job/run progress в PostgreSQL; Redis использовать только для очереди и эфемерного cancellation signal.
-- [x] Реализовать run cancellation и retry terminal run; `PARTIALLY_COMPLETED` будет задействован на этапе 9, когда один run запускает несколько алгоритмов.
+- [x] Реализовать run cancellation, retry terminal run и `PARTIALLY_COMPLETED` при частичном успехе multi-algorithm fan-out.
 - [x] Добавить worker ID, attempt, algorithm version, timestamps и duration.
 - [x] Реализовать SSE endpoint с heartbeat, event IDs и reconnect.
 - [x] При reconnect отдавать snapshot и продолжать с durable event ID.
@@ -558,7 +558,7 @@ docs/
 
 - [x] Exact Hash vertical slice проходит от upload до UI результата.
 - [x] Restart orchestrator в середине запуска не создаёт дубликаты результатов: job подхватывается durable queue/recovery sweep.
-- [~] Ошибка одного алгоритма переводит run в `PARTIALLY_COMPLETED`, если другие результаты пригодны — модель статуса готова, сценарий будет реализован с multi-algorithm fan-out на этапе 9.
+- [x] Ошибка одного алгоритма переводит run в `PARTIALLY_COMPLETED`, если другие результаты пригодны.
 - [x] UI не теряет прогресс после reload или SSE reconnect: snapshot + durable event IDs + polling fallback.
 
 ### Milestone 1 — технический vertical slice
@@ -580,7 +580,7 @@ docs/
 - [x] Blind normalization.
 - [x] Consistent normalization.
 - [x] AST без несущественной пунктуации.
-- [ ] Гранулярность project/file/function, где она применима.
+- [x] Гранулярность project/file/function, где она применима.
 
 ### Алгоритмы
 
@@ -603,7 +603,7 @@ docs/
 
 ### Evidence и корректность
 
-- [~] Возвращать file/line coordinates matched fragments; точные token offsets и tile coordinates — следующий шаг улучшения evidence.
+- [~] Возвращать независимые left/right file/line coordinates matched fragments; точные token offsets и tile coordinates — следующий шаг улучшения evidence.
 - [x] Хранить per-algorithm scores отдельно от overall score.
 - [x] Создать golden fixtures для Type 1, Type 2 и локальных Type 3 изменений.
 - [x] Добавить property tests для symmetry, bounds и determinism.
