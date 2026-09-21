@@ -1,6 +1,11 @@
 package similarity
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+)
 
 func document(key, text string, tokens, syntax []string) Document {
 	return Document{
@@ -60,5 +65,40 @@ func TestUnsupportedAlgorithmIsRejected(t *testing.T) {
 	_, err := Compare("does-not-exist", Document{}, Document{})
 	if err == nil {
 		t.Fatal("unsupported algorithm must fail")
+	}
+}
+
+func TestGoldenCloneFixtures(t *testing.T) {
+	t.Parallel()
+	adapter := language.Registry()["typescript"]
+	prepare := func(key, source string) Document {
+		document, err := Prepare(adapter, storage.SourceBundle{
+			SubmissionKey: key,
+			Files:         []storage.SourceFile{{Path: "main.ts", Content: []byte(source)}},
+		}, "tokens")
+		if err != nil {
+			t.Fatalf("prepare %s: %v", key, err)
+		}
+		return document
+	}
+	typeOneLeft := prepare("type-1-left", "const sum=(a:number,b:number)=>a+b;\n")
+	typeOneRight := prepare("type-1-right", "const sum = ( a : number, b : number ) => a + b;\n")
+	exact, err := Compare(ExactHash, typeOneLeft, typeOneRight)
+	if err != nil || exact.Score != 1 {
+		t.Fatalf("type 1 exact score = %#v, %v", exact, err)
+	}
+
+	typeTwoLeft := prepare("type-2-left", "const sum=(a:number,b:number)=>a+b;\n")
+	typeTwoRight := prepare("type-2-right", "const total=(x:number,y:number)=>x+y;\n")
+	ast, err := Compare(ASTSubtree, typeTwoLeft, typeTwoRight)
+	if err != nil || ast.Score < 0.8 {
+		t.Fatalf("type 2 AST score = %#v, %v", ast, err)
+	}
+
+	typeThreeLeft := prepare("type-3-left", "const sum=(a:number,b:number)=>a+b;\nconsole.log(sum(1,2));\n")
+	typeThreeRight := prepare("type-3-right", "const sum=(a:number,b:number)=>{const value=a+b;return value};\nconsole.log(sum(1,2));\n")
+	lcs, err := Compare(LCS, typeThreeLeft, typeThreeRight)
+	if err != nil || lcs.Score <= 0 || lcs.Score >= 1 {
+		t.Fatalf("type 3 LCS score = %#v, %v", lcs, err)
 	}
 }
