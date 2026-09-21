@@ -27,3 +27,32 @@ func TestInvertedFingerprintsFindsSharedCodeAndExcludesBoilerplate(t *testing.T)
 		t.Fatalf("recall = %f", recall)
 	}
 }
+
+func TestCandidateLengthFilterAndRecallAreIndependent(t *testing.T) {
+	shared := []string{"shared", "shared", "shared", "shared", "shared", "shared", "shared", "shared"}
+	documents := []Document{
+		{ID: "full-copy", Tokens: shared},
+		{ID: "similar-copy", Tokens: append(append([]string(nil), shared...), "extra")},
+		{ID: "large-project", Tokens: append(append([]string(nil), shared...), make([]string, 50)...)},
+	}
+	candidates := InvertedFingerprintsWithOptions(documents, Options{MinShared: 1, MaxFrequency: 3, MinLengthRatio: 0.5})
+	if len(candidates) != 1 || candidates[0].LeftID != "full-copy" || candidates[0].RightID != "similar-copy" {
+		t.Fatalf("length-filtered candidates = %#v", candidates)
+	}
+	relevant := []Pair{{LeftID: "full-copy", RightID: "similar-copy"}, {LeftID: "full-copy", RightID: "large-project"}}
+	if recall := Recall(candidates, relevant); recall != 0.5 {
+		t.Fatalf("candidate recall = %f, want 0.5", recall)
+	}
+}
+
+func TestStarterTemplateDoesNotCreateCandidatePairs(t *testing.T) {
+	template := []string{"package", "main", "func", "main", "read", "input", "write", "output"}
+	documents := []Document{
+		{ID: "alice", Tokens: append(append([]string(nil), template...), "alice", "solution")},
+		{ID: "bob", Tokens: append(append([]string(nil), template...), "bob", "solution")},
+		{ID: "carol", Tokens: append(append([]string(nil), template...), "carol", "solution")},
+	}
+	if candidates := InvertedFingerprintsWithOptions(documents, Options{MinShared: 1, MaxFrequency: 2, MinLengthRatio: 0.5}); len(candidates) != 0 {
+		t.Fatalf("starter template produced candidates: %#v", candidates)
+	}
+}

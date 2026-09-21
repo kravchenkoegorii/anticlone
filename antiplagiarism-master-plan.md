@@ -598,8 +598,8 @@ docs/
 
 - [x] C1 All-pairs как точный baseline.
 - [x] C2 Inverted Fingerprint Index с deterministic pair order, порогом общих fingerprints, отсечением boilerplate и отдельной candidate-recall metric; all-pairs остаётся default baseline до добавления переключателя стратегии в UI.
-- [ ] Учитывать длину, минимальное число общих fingerprints и очень частый boilerplate.
-- [ ] Измерять candidate recall отдельно от качества comparator.
+- [x] Учитывать длину, минимальное число общих fingerprints и очень частый boilerplate.
+- [x] Измерять candidate recall отдельно от качества comparator.
 
 ### Evidence и корректность
 
@@ -608,7 +608,7 @@ docs/
 - [x] Создать golden fixtures для Type 1, Type 2 и локальных Type 3 изменений.
 - [x] Добавить property tests для symmetry, bounds и determinism.
 - [ ] Проверить пустые, огромные, синтаксически неверные и смешанные проекты.
-- [ ] Проверить исключение starter template и массового boilerplate.
+- [x] Проверить исключение starter template и массового boilerplate.
 - [x] Версионировать defaults и parameters каждого алгоритма; сохранять их в БД, gRPC request и result artifact.
 
 ### Acceptance check
