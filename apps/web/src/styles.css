@@ -739,6 +739,19 @@ textarea:focus {
   color: var(--forest);
   font-size: 11px;
 }
+.fragment-list button {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.fragment-list button:hover {
+  border-color: #a8bcb0;
+  background: #f3f7f4;
+}
 .matrix-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -1343,6 +1356,9 @@ textarea:focus {
   }
   .review-editor button {
     width: 100%;
+  }
+  .code-panels {
+    grid-template-columns: 1fr;
   }
   .results-heading {
     align-items: flex-start;

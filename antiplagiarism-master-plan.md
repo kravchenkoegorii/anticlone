@@ -640,10 +640,10 @@ docs/
 - [x] Results Matrix heatmap.
 - [x] Comparison workspace с двумя Monaco panels.
 - [~] Переключение Original/Normalized/Tokens/AST: Original, Normalized и Tokens доступны в MVP; AST representation требует сохранения отдельного AST-артефакта.
-- [~] Переход между matches и synchronized scroll: synchronized scroll готов, выделение evidence в Monaco — следующий шаг.
+- [x] Переход между matches и synchronized scroll: evidence-фрагмент открывает оба файла на соответствующих строках, панели прокручиваются синхронно.
 - [x] Разложение score по алгоритмам.
 - [x] Comments и review labels.
-- [~] Persistent deep links на run; pair/file/algorithm/match context — следующий шаг.
+- [x] Persistent deep links на run; pair/file/algorithm/match context.
 - [x] CSV export pairwise scores, per-algorithm scores и review metadata.
 - [x] Self-contained HTML report с конфигурацией запуска и evidence.
 - [x] PDF report с итоговой сводкой, подозрительными парами и ключевыми fragments.

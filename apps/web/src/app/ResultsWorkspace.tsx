@@ -1,13 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { api, type ComparisonResult } from './api.js';
 import { ComparisonWorkspace } from './ComparisonWorkspace.js';
 import { formatPercent, riskForScore } from './similarity.js';
 
 export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
-  const [view, setView] = useState<'pairs' | 'matrix'>('pairs');
-  const [selectedId, setSelectedId] = useState<string | undefined>(results[0]?.id);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') === 'matrix' ? 'matrix' : 'pairs';
+  const selectedId = searchParams.get('pair') ?? results[0]?.id;
   const [reviews, setReviews] = useState<
     Record<string, Pick<ComparisonResult, 'reviewLabel' | 'reviewComment'>>
   >({});
@@ -24,6 +26,18 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
       })),
   });
   const selected = results.find((result) => result.id === selectedId) ?? results[0];
+  const selectedFragment = selected?.fragments.find(
+    (fragment) => fragment.id === searchParams.get('match'),
+  );
+
+  function updateContext(changes: Record<string, string | undefined>) {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === undefined) next.delete(key);
+      else next.set(key, value);
+    }
+    setSearchParams(next);
+  }
   const students = useMemo(() => {
     const unique = new Map<string, ComparisonResult['leftSubmission']>();
     for (const result of results) {
@@ -50,7 +64,7 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
         <button
           aria-selected={view === 'pairs'}
           className={view === 'pairs' ? 'active' : ''}
-          onClick={() => setView('pairs')}
+          onClick={() => updateContext({ view: undefined })}
           role="tab"
           type="button"
         >
@@ -59,7 +73,7 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
         <button
           aria-selected={view === 'matrix'}
           className={view === 'matrix' ? 'active' : ''}
-          onClick={() => setView('matrix')}
+          onClick={() => updateContext({ view: 'matrix' })}
           role="tab"
           type="button"
         >
@@ -78,7 +92,7 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
                 <button
                   aria-pressed={isSelected}
                   className="pair-summary"
-                  onClick={() => setSelectedId(result.id)}
+                  onClick={() => updateContext({ pair: result.id, match: undefined })}
                   type="button"
                 >
                   <span>
@@ -97,9 +111,23 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
                       error={review.error instanceof Error ? review.error.message : undefined}
                       isSaving={review.isPending}
                       onSave={(label, comment) => review.mutate({ id: result.id, label, comment })}
+                      onSelectFragment={(fragment) =>
+                        updateContext({
+                          match: fragment.id,
+                          leftFile: fragment.leftFilePath,
+                          rightFile: fragment.rightFilePath,
+                          algorithm: fragment.algorithm,
+                        })
+                      }
                       result={{ ...result, ...current }}
                     />
-                    <ComparisonWorkspace result={{ ...result, ...current }} />
+                    <ComparisonWorkspace
+                      key={selectedFragment?.id ?? 'no-fragment'}
+                      result={{ ...result, ...current }}
+                      {...(selectedFragment === undefined
+                        ? {}
+                        : { activeFragment: selectedFragment })}
+                    />
                   </>
                 )}
               </article>
@@ -141,8 +169,11 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
                             aria-label={`${left.studentName} and ${right.studentName}: ${formatPercent(score)}`}
                             className={`matrix-cell risk-${riskForScore(score).level}`}
                             onClick={() => {
-                              setSelectedId(result?.id);
-                              setView('pairs');
+                              updateContext({
+                                pair: result?.id,
+                                match: undefined,
+                                view: undefined,
+                              });
                             }}
                             type="button"
                           >
@@ -167,11 +198,13 @@ function PairDetails({
   onSave,
   isSaving,
   error,
+  onSelectFragment,
 }: {
   result: ComparisonResult;
   onSave: (label: string, comment: string) => void;
   isSaving: boolean;
   error?: string | undefined;
+  onSelectFragment: (fragment: ComparisonResult['fragments'][number]) => void;
 }) {
   return (
     <div className="pair-details">
@@ -189,13 +222,15 @@ function PairDetails({
         <ol className="fragment-list">
           {result.fragments.map((fragment) => (
             <li key={fragment.id}>
-              <code>
-                {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine}
-              </code>{' '}
-              ↔{' '}
-              <code>
-                {fragment.rightFilePath}:{fragment.rightStartLine}–{fragment.rightEndLine}
-              </code>
+              <button onClick={() => onSelectFragment(fragment)} type="button">
+                <code>
+                  {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine}
+                </code>{' '}
+                ↔{' '}
+                <code>
+                  {fragment.rightFilePath}:{fragment.rightStartLine}–{fragment.rightEndLine}
+                </code>
+              </button>
             </li>
           ))}
         </ol>

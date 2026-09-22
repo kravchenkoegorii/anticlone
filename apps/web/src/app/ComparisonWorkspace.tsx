@@ -18,7 +18,13 @@ interface ComparisonSource {
 const representations = ['original', 'normalized', 'tokens', 'ast'] as const;
 type Representation = (typeof representations)[number];
 
-export function ComparisonWorkspace({ result }: { result: ComparisonResult }) {
+export function ComparisonWorkspace({
+  result,
+  activeFragment,
+}: {
+  result: ComparisonResult;
+  activeFragment?: ComparisonResult['fragments'][number];
+}) {
   const source = useQuery({
     queryKey: ['comparison-source', result.id],
     queryFn: () => api<ComparisonSource>(`/comparison-results/${result.id}/source`),
@@ -26,8 +32,14 @@ export function ComparisonWorkspace({ result }: { result: ComparisonResult }) {
   const [representation, setRepresentation] = useState<Representation>('original');
   const [leftPath, setLeftPath] = useState('');
   const [rightPath, setRightPath] = useState('');
-  const leftPathValue = leftPath !== '' ? leftPath : (source.data?.left.files[0]?.path ?? '');
-  const rightPathValue = rightPath !== '' ? rightPath : (source.data?.right.files[0]?.path ?? '');
+  const leftPathValue =
+    leftPath !== ''
+      ? leftPath
+      : (activeFragment?.leftFilePath ?? source.data?.left.files[0]?.path ?? '');
+  const rightPathValue =
+    rightPath !== ''
+      ? rightPath
+      : (activeFragment?.rightFilePath ?? source.data?.right.files[0]?.path ?? '');
   const left = source.data?.left.files.find((file) => file.path === leftPathValue);
   const right = source.data?.right.files.find((file) => file.path === rightPathValue);
   const leftValue = useMemo(
@@ -88,6 +100,7 @@ export function ComparisonWorkspace({ result }: { result: ComparisonResult }) {
           path={leftPathValue}
           setPath={setLeftPath}
           value={leftValue}
+          {...(activeFragment === undefined ? {} : { targetLine: activeFragment.leftStartLine })}
         />
         <CodePanel
           files={source.data.right.files}
@@ -96,6 +109,7 @@ export function ComparisonWorkspace({ result }: { result: ComparisonResult }) {
           path={rightPathValue}
           setPath={setRightPath}
           value={rightValue}
+          {...(activeFragment === undefined ? {} : { targetLine: activeFragment.rightStartLine })}
         />
       </div>
       <p className="comparison-hint">
@@ -113,6 +127,7 @@ function CodePanel({
   setPath,
   value,
   onMount,
+  targetLine,
 }: {
   files: SourceSide['files'];
   label: string;
@@ -120,6 +135,7 @@ function CodePanel({
   setPath: (path: string) => void;
   value: string;
   onMount: OnMount;
+  targetLine?: number;
 }) {
   return (
     <div className="code-panel">
@@ -136,7 +152,10 @@ function CodePanel({
       <Editor
         height="380px"
         language={languageFor(path)}
-        onMount={onMount}
+        onMount={(editor, monaco) => {
+          onMount(editor, monaco);
+          if (targetLine !== undefined) editor.revealLineInCenter(targetLine);
+        }}
         options={{
           readOnly: true,
           minimap: { enabled: false },
