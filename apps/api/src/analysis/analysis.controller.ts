@@ -13,6 +13,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 
 import { AccessGuard, CsrfGuard } from '../auth/auth.guards.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
@@ -67,6 +68,7 @@ export class AnalysisController {
   @Post('assignments/:assignmentId/analysis-runs')
   @HttpCode(202)
   @UseGuards(CsrfGuard)
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   create(
     @Req() request: AuthenticatedRequest,
     @Param('assignmentId') assignmentId: string,

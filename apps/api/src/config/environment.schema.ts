@@ -3,6 +3,7 @@ import Joi from 'joi';
 export const environmentSchema = Joi.object({
   NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
   API_PORT: Joi.number().port().default(3000),
+  WEB_ORIGINS: Joi.string().default('http://localhost:5173'),
   DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgresql', 'postgres'] })
     .required(),
@@ -37,6 +38,7 @@ export const environmentSchema = Joi.object({
   INGEST_MAX_SOURCE_FILE_BYTES: Joi.number().integer().min(1).default(2_097_152),
   INGEST_MAX_DEPTH: Joi.number().integer().min(1).default(20),
   INGEST_MAX_COMPRESSION_RATIO: Joi.number().min(1).default(100),
+  SOURCE_BUNDLE_MAX_UNCOMPRESSED_BYTES: Joi.number().integer().min(1_024).default(33_554_432),
   ANALYSIS_QUEUE_NAME: Joi.string().min(1).default('analysis'),
   ANALYSIS_CANDIDATE_BATCH_SIZE: Joi.number().integer().min(1).default(1_000),
 });

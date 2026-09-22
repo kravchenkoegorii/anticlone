@@ -678,12 +678,12 @@ docs/
 
 ### Безопасность
 
-- [ ] Составить threat model: auth, tenancy, archives, object keys, presigned URLs, denial of service.
+- [x] Составить threat model: auth, tenancy, archives, object keys, presigned URLs, denial of service (`docs/threat-model.md`).
 - [ ] Проверить все IDOR/ownership paths.
-- [ ] Ограничить upload, run frequency, CPU time, memory и concurrency.
+- [~] Ограничить upload, run frequency, CPU time, memory и concurrency: upload/session/ZIP limits и run throttle готовы; resource limits analyzer/worker подлежат нагрузочному тесту.
 - [ ] Защитить логи и ошибки от утечки кода, tokens и internal paths.
 - [ ] Проверить dependencies и container images.
-- [ ] Проверить security headers, cookie flags, CORS и CSRF.
+- [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
 - [ ] Добавить безопасное удаление assignment/run и связанные lifecycle rules.
 
 ### Надёжность

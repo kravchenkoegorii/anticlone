@@ -43,8 +43,11 @@ export class ObjectStorageService implements OnModuleDestroy {
 
   private readonly internalClient: S3Client;
   private readonly publicClient: S3Client;
+  private readonly maxSourceBundleBytes: number;
 
   constructor(@Inject(ConfigService) config: ConfigService) {
+    this.maxSourceBundleBytes =
+      config.get<number>('SOURCE_BUNDLE_MAX_UNCOMPRESSED_BYTES') ?? 33_554_432;
     const clientConfiguration = {
       region: config.getOrThrow<string>('S3_REGION'),
       forcePathStyle: true,
@@ -218,9 +221,19 @@ export class ObjectStorageService implements OnModuleDestroy {
     );
     if (result.Body === undefined) throw new Error('Source bundle is empty.');
     const chunks: Buffer[] = [];
-    for await (const chunk of result.Body as AsyncIterable<Uint8Array>)
-      chunks.push(Buffer.from(chunk));
-    const value = JSON.parse(gunzipSync(Buffer.concat(chunks)).toString('utf8')) as {
+    let compressedBytes = 0;
+    for await (const chunk of result.Body as AsyncIterable<Uint8Array>) {
+      const buffer = Buffer.from(chunk);
+      compressedBytes += buffer.length;
+      if (compressedBytes > this.maxSourceBundleBytes)
+        throw new Error('Source bundle exceeds the configured size limit.');
+      chunks.push(buffer);
+    }
+    const value = JSON.parse(
+      gunzipSync(Buffer.concat(chunks), { maxOutputLength: this.maxSourceBundleBytes }).toString(
+        'utf8',
+      ),
+    ) as {
       submissionKey?: unknown;
       files?: { path?: unknown; content?: unknown }[];
     };
