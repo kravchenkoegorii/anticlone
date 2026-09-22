@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateAnalysisRunDto {
   @IsOptional()
@@ -18,4 +18,15 @@ export class RetryAnalysisRunDto {
   @IsOptional()
   @IsString()
   reason?: string;
+}
+
+export class UpdateReviewDto {
+  @IsOptional()
+  @IsIn(['NEEDS_REVIEW', 'ACCEPTABLE', 'SUSPICIOUS', 'CONFIRMED'])
+  label?: 'NEEDS_REVIEW' | 'ACCEPTABLE' | 'SUSPICIOUS' | 'CONFIRMED';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2_000)
+  comment?: string;
 }

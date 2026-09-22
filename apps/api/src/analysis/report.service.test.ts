@@ -18,6 +18,8 @@ const fixture: ReportData = {
       right: 'Bob',
       score: 0.86,
       scores: { EXACT_HASH: 0, WINNOWING: 0.86 },
+      reviewLabel: 'SUSPICIOUS',
+      reviewComment: 'Review with the course instructor.',
       fragments: [
         {
           algorithm: 'WINNOWING',
@@ -35,6 +37,7 @@ describe('report renderers', () => {
   it('escapes CSV and creates a self-contained HTML report', () => {
     expect(renderCsvReport(fixture)).toContain('"Alice, A."');
     expect(renderCsvReport(fixture)).toContain('WINNOWING');
+    expect(renderCsvReport(fixture)).toContain('SUSPICIOUS');
     expect(renderHtmlReport(fixture)).toContain('<!doctype html>');
     expect(renderHtmlReport(fixture)).toContain('&quot;representation&quot;: &quot;tokens&quot;');
   });

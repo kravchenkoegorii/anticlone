@@ -642,7 +642,7 @@ docs/
 - [ ] Переключение Original/Normalized/Tokens/AST.
 - [ ] Переход между matches и synchronized scroll.
 - [ ] Разложение score по алгоритмам.
-- [ ] Comments и review labels.
+- [x] Comments и review labels.
 - [ ] Persistent deep links на run, pair, file, algorithm и match.
 - [x] CSV export pairwise scores, per-algorithm scores и review metadata.
 - [x] Self-contained HTML report с конфигурацией запуска и evidence.

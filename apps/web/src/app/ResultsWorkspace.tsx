@@ -1,11 +1,27 @@
+import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
-import type { ComparisonResult } from './api.js';
+import { api, type ComparisonResult } from './api.js';
 import { formatPercent, riskForScore } from './similarity.js';
 
 export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
   const [view, setView] = useState<'pairs' | 'matrix'>('pairs');
   const [selectedId, setSelectedId] = useState<string | undefined>(results[0]?.id);
+  const [reviews, setReviews] = useState<
+    Record<string, Pick<ComparisonResult, 'reviewLabel' | 'reviewComment'>>
+  >({});
+  const review = useMutation({
+    mutationFn: ({ id, label, comment }: { id: string; label: string; comment: string }) =>
+      api<ComparisonResult>(`/comparison-results/${id}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ label, comment }),
+      }),
+    onSuccess: (result) =>
+      setReviews((current) => ({
+        ...current,
+        [result.id]: { reviewLabel: result.reviewLabel, reviewComment: result.reviewComment },
+      })),
+  });
   const selected = results.find((result) => result.id === selectedId) ?? results[0];
   const students = useMemo(() => {
     const unique = new Map<string, ComparisonResult['leftSubmission']>();
@@ -55,6 +71,7 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
           {results.map((result) => {
             const risk = riskForScore(result.overallScore);
             const isSelected = result.id === selected?.id;
+            const current = reviews[result.id] ?? result;
             return (
               <article className={`pair-result ${isSelected ? 'selected' : ''}`} key={result.id}>
                 <button
@@ -73,7 +90,14 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
                     {formatPercent(result.overallScore)} · {risk.label}
                   </span>
                 </button>
-                {isSelected && <PairDetails result={result} />}
+                {isSelected && (
+                  <PairDetails
+                    error={review.error instanceof Error ? review.error.message : undefined}
+                    isSaving={review.isPending}
+                    onSave={(label, comment) => review.mutate({ id: result.id, label, comment })}
+                    result={{ ...result, ...current }}
+                  />
+                )}
               </article>
             );
           })}
@@ -134,7 +158,17 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
   );
 }
 
-function PairDetails({ result }: { result: ComparisonResult }) {
+function PairDetails({
+  result,
+  onSave,
+  isSaving,
+  error,
+}: {
+  result: ComparisonResult;
+  onSave: (label: string, comment: string) => void;
+  isSaving: boolean;
+  error?: string | undefined;
+}) {
   return (
     <div className="pair-details">
       <dl className="algorithm-scores" aria-label="Algorithm score breakdown">
@@ -162,6 +196,51 @@ function PairDetails({ result }: { result: ComparisonResult }) {
           ))}
         </ol>
       )}
+      <ReviewEditor
+        error={error}
+        initialComment={result.reviewComment ?? ''}
+        initialLabel={result.reviewLabel ?? 'NEEDS_REVIEW'}
+        isSaving={isSaving}
+        onSave={onSave}
+      />
+    </div>
+  );
+}
+
+function ReviewEditor({
+  initialLabel,
+  initialComment,
+  onSave,
+  isSaving,
+  error,
+}: {
+  initialLabel: string;
+  initialComment: string;
+  onSave: (label: string, comment: string) => void;
+  isSaving: boolean;
+  error?: string | undefined;
+}) {
+  const [label, setLabel] = useState(initialLabel);
+  const [comment, setComment] = useState(initialComment);
+  return (
+    <div className="review-editor">
+      <label>
+        <span>Review label</span>
+        <select value={label} onChange={(event) => setLabel(event.target.value)}>
+          <option value="NEEDS_REVIEW">Needs review</option>
+          <option value="ACCEPTABLE">Acceptable</option>
+          <option value="SUSPICIOUS">Suspicious</option>
+          <option value="CONFIRMED">Confirmed</option>
+        </select>
+      </label>
+      <label>
+        <span>Reviewer comment</span>
+        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={2} />
+      </label>
+      {error !== undefined && <p className="error">{error}</p>}
+      <button disabled={isSaving} onClick={() => onSave(label, comment)} type="button">
+        {isSaving ? 'Saving…' : 'Save review'}
+      </button>
     </div>
   );
 }

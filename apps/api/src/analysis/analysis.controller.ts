@@ -7,6 +7,7 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Req,
   Res,
@@ -15,7 +16,7 @@ import {
 
 import { AccessGuard, CsrfGuard } from '../auth/auth.guards.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
-import { CreateAnalysisRunDto, RetryAnalysisRunDto } from './analysis.dto.js';
+import { CreateAnalysisRunDto, RetryAnalysisRunDto, UpdateReviewDto } from './analysis.dto.js';
 import { AnalysisService } from './analysis.service.js';
 import { ReportService } from './report.service.js';
 
@@ -70,6 +71,16 @@ export class AnalysisController {
   @Get('analysis-runs/:runId')
   get(@Req() request: AuthenticatedRequest, @Param('runId') runId: string) {
     return this.analysis.get(userId(request), runId);
+  }
+
+  @Patch('comparison-results/:resultId/review')
+  @UseGuards(CsrfGuard)
+  review(
+    @Req() request: AuthenticatedRequest,
+    @Param('resultId') resultId: string,
+    @Body() dto: UpdateReviewDto,
+  ) {
+    return this.analysis.updateReview(userId(request), resultId, dto);
   }
 
   @Post('analysis-runs/:runId/cancel')

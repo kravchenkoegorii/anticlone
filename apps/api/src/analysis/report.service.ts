@@ -10,6 +10,8 @@ interface ReportPair {
   right: string;
   score: number;
   scores: Record<string, number>;
+  reviewLabel: string | null;
+  reviewComment: string | null;
   fragments: {
     algorithm: string;
     leftFilePath: string;
@@ -80,6 +82,8 @@ export class ReportService {
         right: item.rightSubmission.studentName,
         score: item.overallScore,
         scores: item.algorithmScores as Record<string, number>,
+        reviewLabel: item.reviewLabel,
+        reviewComment: item.reviewComment,
         fragments: item.fragments,
       })),
     };
@@ -95,13 +99,24 @@ export function renderCsvReport(data: ReportData): string {
     ...new Set(data.pairs.flatMap((pair) => Object.keys(pair.scores))),
   ].toSorted();
   const rows = [
-    ['leftStudent', 'rightStudent', 'overallScore', 'risk', ...algorithms, 'evidenceCount'],
+    [
+      'leftStudent',
+      'rightStudent',
+      'overallScore',
+      'risk',
+      ...algorithms,
+      'reviewLabel',
+      'reviewComment',
+      'evidenceCount',
+    ],
     ...data.pairs.map((pair) => [
       pair.left,
       pair.right,
       pair.score.toFixed(4),
       risk(pair.score),
       ...algorithms.map((algorithm) => pair.scores[algorithm]?.toFixed(4) ?? ''),
+      pair.reviewLabel ?? '',
+      pair.reviewComment ?? '',
       String(pair.fragments.length),
     ]),
   ];
@@ -112,10 +127,10 @@ export function renderHtmlReport(data: ReportData): string {
   const rows = data.pairs
     .map(
       (pair) =>
-        `<tr><td>${escape(pair.left)}</td><td>${escape(pair.right)}</td><td>${percent(pair.score)}</td><td>${risk(pair.score)}</td><td>${String(pair.fragments.length)}</td></tr>`,
+        `<tr><td>${escape(pair.left)}</td><td>${escape(pair.right)}</td><td>${percent(pair.score)}</td><td>${risk(pair.score)}</td><td>${escape(pair.reviewLabel ?? 'Not reviewed')}</td><td>${String(pair.fragments.length)}</td></tr>`,
     )
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Similarity report</title><style>body{font:15px system-ui,sans-serif;color:#16201c;margin:40px;line-height:1.45}h1{margin-bottom:4px}p{color:#66706a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:10px;border-bottom:1px solid #d9ddd7;text-align:left}th{color:#31594c}code{font-size:12px}</style></head><body><h1>Similarity report</h1><p>Assignment: <strong>${escape(data.assignment)}</strong><br>Run: <code>${escape(data.runId)}</code><br>Status: ${escape(data.status)}<br>Pairs: ${String(data.pairs.length)}</p><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Evidence fragments</th></tr></thead><tbody>${rows}</tbody></table><h2>Provenance</h2><pre>${escape(JSON.stringify(data.configuration, null, 2))}</pre></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Similarity report</title><style>body{font:15px system-ui,sans-serif;color:#16201c;margin:40px;line-height:1.45}h1{margin-bottom:4px}p{color:#66706a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:10px;border-bottom:1px solid #d9ddd7;text-align:left}th{color:#31594c}code{font-size:12px}</style></head><body><h1>Similarity report</h1><p>Assignment: <strong>${escape(data.assignment)}</strong><br>Run: <code>${escape(data.runId)}</code><br>Status: ${escape(data.status)}<br>Pairs: ${String(data.pairs.length)}</p><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows}</tbody></table><h2>Provenance</h2><pre>${escape(JSON.stringify(data.configuration, null, 2))}</pre></body></html>`;
 }
 
 export async function renderPdfReport(data: ReportData): Promise<Buffer> {
@@ -134,7 +149,7 @@ export async function renderPdfReport(data: ReportData): Promise<Buffer> {
   document.moveDown(0.4).fontSize(10).fillColor('#16201c');
   for (const pair of data.pairs.slice(0, 30)) {
     document.text(
-      `${pair.left} vs ${pair.right} - ${percent(pair.score)} - ${risk(pair.score)} - ${String(pair.fragments.length)} evidence fragment(s)`,
+      `${pair.left} vs ${pair.right} - ${percent(pair.score)} - ${risk(pair.score)} - ${pair.reviewLabel ?? 'Not reviewed'} - ${String(pair.fragments.length)} evidence fragment(s)`,
     );
   }
   document

@@ -52,6 +52,8 @@ export interface ComparisonResult {
   leftSubmission: { id: string; studentName: string };
   rightSubmission: { id: string; studentName: string };
   overallScore: number;
+  reviewLabel: string | null;
+  reviewComment: string | null;
   algorithmScores: Record<string, number>;
   fragments: {
     id: string;

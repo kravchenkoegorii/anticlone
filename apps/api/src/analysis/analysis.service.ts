@@ -14,7 +14,7 @@ import type { Queue } from 'bullmq';
 
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import { RedisService } from '../infrastructure/redis.service.js';
-import type { CreateAnalysisRunDto } from './analysis.dto.js';
+import type { CreateAnalysisRunDto, UpdateReviewDto } from './analysis.dto.js';
 import { ANALYSIS_QUEUE, type AnalysisQueuePayload } from './analysis.queue.js';
 
 const instructorRoles = [CourseRole.OWNER, CourseRole.INSTRUCTOR];
@@ -154,6 +154,27 @@ export class AnalysisService implements OnModuleDestroy {
     });
     if (run === null) throw new NotFoundException('Analysis run was not found.');
     return this.json(run);
+  }
+
+  async updateReview(userId: string, resultId: string, dto: UpdateReviewDto) {
+    const result = await this.prisma.client.comparisonResult.findFirst({
+      where: {
+        id: resultId,
+        run: {
+          assignment: { course: { members: { some: { userId, role: { in: instructorRoles } } } } },
+        },
+      },
+      select: { id: true },
+    });
+    if (result === null) throw new NotFoundException('Comparison result was not found.');
+    const comment = dto.comment?.trim();
+    return this.prisma.client.comparisonResult.update({
+      where: { id: result.id },
+      data: {
+        reviewLabel: dto.label ?? null,
+        reviewComment: comment === undefined || comment === '' ? null : comment,
+      },
+    });
   }
 
   async events(userId: string, runId: string, after: bigint) {
