@@ -684,7 +684,7 @@ docs/
 - [ ] Защитить логи и ошибки от утечки кода, tokens и internal paths.
 - [ ] Проверить dependencies и container images.
 - [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
-- [ ] Добавить безопасное удаление assignment/run и связанные lifecycle rules.
+- [~] Добавить безопасное удаление assignment/run и связанные lifecycle rules: удаление assignment очищает raw ZIP, source bundles, artifacts и reports после database cascade; отдельный lifecycle run остаётся следующим шагом.
 
 ### Надёжность
 

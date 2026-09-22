@@ -1,6 +1,7 @@
 import { CourseRole } from '@antiplagiarism/database';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
+import { ObjectStorageService } from '../infrastructure/object-storage.service.js';
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import type {
   CreateAssignmentDto,
@@ -13,7 +14,10 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 @Injectable()
 export class CourseService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(ObjectStorageService) private readonly storage?: ObjectStorageService,
+  ) {}
 
   async createCourse(userId: string, dto: CreateCourseDto, requestId?: string) {
     return this.prisma.client.$transaction(async (transaction) => {
@@ -146,12 +150,14 @@ export class CourseService {
   async deleteAssignment(userId: string, assignmentId: string, requestId?: string): Promise<void> {
     const assignment = await this.findAssignment(assignmentId);
     await this.requireRole(userId, assignment.courseId, [CourseRole.OWNER, CourseRole.INSTRUCTOR]);
+    const resources = await this.assignmentObjects(assignmentId);
     await this.prisma.client.$transaction(async (transaction) => {
       await transaction.assignment.delete({ where: { id: assignmentId } });
       await transaction.auditEvent.create({
         data: this.audit(userId, 'assignment.delete', 'Assignment', assignmentId, requestId),
       });
     });
+    await this.deleteAssignmentObjects(resources);
   }
 
   private async findAssignment(assignmentId: string) {
@@ -162,6 +168,49 @@ export class CourseService {
       throw new NotFoundException('Assignment was not found.');
     }
     return assignment;
+  }
+
+  private async assignmentObjects(assignmentId: string) {
+    const assignment = await this.prisma.client.assignment.findUnique({
+      where: { id: assignmentId },
+      select: {
+        uploadSessions: { select: { archiveObjectKey: true } },
+        submissions: { select: { sourceBundleKey: true } },
+        analysisRuns: {
+          select: {
+            jobs: { select: { resultObjectKey: true } },
+            reports: { select: { objectKey: true } },
+          },
+        },
+      },
+    });
+    if (assignment === null) throw new NotFoundException('Assignment was not found.');
+    return assignment;
+  }
+
+  private async deleteAssignmentObjects(
+    resources: Awaited<ReturnType<CourseService['assignmentObjects']>>,
+  ) {
+    const storage = this.storage;
+    if (storage === undefined) throw new Error('Object storage is unavailable.');
+    const rawUploads = resources.uploadSessions.flatMap((item) =>
+      item.archiveObjectKey === null ? [] : [item.archiveObjectKey],
+    );
+    const sourceBundles = resources.submissions.flatMap((item) =>
+      item.sourceBundleKey === null ? [] : [item.sourceBundleKey],
+    );
+    const artifacts = resources.analysisRuns.flatMap((run) =>
+      run.jobs.flatMap((job) => (job.resultObjectKey === null ? [] : [job.resultObjectKey])),
+    );
+    const reports = resources.analysisRuns.flatMap((run) =>
+      run.reports.map((report) => report.objectKey),
+    );
+    await Promise.all([
+      ...rawUploads.map((key) => storage.deleteRawUpload(key)),
+      ...sourceBundles.map((key) => storage.deleteSourceBundle(key)),
+      ...artifacts.map((key) => storage.deleteAnalysisArtifact(key)),
+      ...reports.map((key) => storage.deleteReport(key)),
+    ]);
   }
 
   private async requireMember(userId: string, courseId: string) {

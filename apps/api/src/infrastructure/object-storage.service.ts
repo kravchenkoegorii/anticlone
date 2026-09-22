@@ -248,9 +248,19 @@ export class ObjectStorageService implements OnModuleDestroy {
   }
 
   async deleteRawUpload(objectKey: string): Promise<void> {
-    await this.internalClient.send(
-      new DeleteObjectCommand({ Bucket: this.buckets.rawUploads, Key: objectKey }),
-    );
+    await this.deleteObject(this.buckets.rawUploads, objectKey);
+  }
+
+  async deleteSourceBundle(objectKey: string): Promise<void> {
+    await this.deleteObject(this.buckets.sourceBundles, objectKey);
+  }
+
+  async deleteAnalysisArtifact(objectKey: string): Promise<void> {
+    await this.deleteObject(this.buckets.analysisArtifacts, objectKey);
+  }
+
+  async deleteReport(objectKey: string): Promise<void> {
+    await this.deleteObject(this.buckets.reports, objectKey);
   }
 
   isMissingUpload(error: unknown): boolean {
@@ -261,5 +271,9 @@ export class ObjectStorageService implements OnModuleDestroy {
     return typeof error === 'object' && error !== null && 'name' in error
       ? String(error.name)
       : undefined;
+  }
+
+  private async deleteObject(bucket: string, objectKey: string): Promise<void> {
+    await this.internalClient.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
   }
 }
