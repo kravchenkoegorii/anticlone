@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
+import { gunzipSync } from 'node:zlib';
 
 import {
   AbortMultipartUploadCommand,
@@ -24,6 +25,11 @@ export interface StoredUploadPart {
   etag: string;
   sizeBytes: number;
   checksum?: string;
+}
+
+export interface DecodedSourceBundle {
+  submissionKey: string;
+  files: { path: string; content: string }[];
 }
 
 @Injectable()
@@ -204,6 +210,28 @@ export class ObjectStorageService implements OnModuleDestroy {
         ContentType: 'application/gzip',
       }),
     );
+  }
+
+  async readSourceBundle(objectKey: string): Promise<DecodedSourceBundle> {
+    const result = await this.internalClient.send(
+      new GetObjectCommand({ Bucket: this.buckets.sourceBundles, Key: objectKey }),
+    );
+    if (result.Body === undefined) throw new Error('Source bundle is empty.');
+    const chunks: Buffer[] = [];
+    for await (const chunk of result.Body as AsyncIterable<Uint8Array>)
+      chunks.push(Buffer.from(chunk));
+    const value = JSON.parse(gunzipSync(Buffer.concat(chunks)).toString('utf8')) as {
+      submissionKey?: unknown;
+      files?: { path?: unknown; content?: unknown }[];
+    };
+    if (typeof value.submissionKey !== 'string' || !Array.isArray(value.files)) {
+      throw new Error('Source bundle has an invalid format.');
+    }
+    const files = value.files.flatMap((file) => {
+      if (typeof file.path !== 'string' || typeof file.content !== 'string') return [];
+      return [{ path: file.path, content: Buffer.from(file.content, 'base64').toString('utf8') }];
+    });
+    return { submissionKey: value.submissionKey, files };
   }
 
   async deleteRawUpload(objectKey: string): Promise<void> {

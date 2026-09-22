@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { api, type ComparisonResult } from './api.js';
+import { ComparisonWorkspace } from './ComparisonWorkspace.js';
 import { formatPercent, riskForScore } from './similarity.js';
 
 export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
@@ -91,12 +92,15 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
                   </span>
                 </button>
                 {isSelected && (
-                  <PairDetails
-                    error={review.error instanceof Error ? review.error.message : undefined}
-                    isSaving={review.isPending}
-                    onSave={(label, comment) => review.mutate({ id: result.id, label, comment })}
-                    result={{ ...result, ...current }}
-                  />
+                  <>
+                    <PairDetails
+                      error={review.error instanceof Error ? review.error.message : undefined}
+                      isSaving={review.isPending}
+                      onSave={(label, comment) => review.mutate({ id: result.id, label, comment })}
+                      result={{ ...result, ...current }}
+                    />
+                    <ComparisonWorkspace result={{ ...result, ...current }} />
+                  </>
                 )}
               </article>
             );

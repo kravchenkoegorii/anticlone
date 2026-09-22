@@ -843,6 +843,63 @@ textarea:focus {
   font-size: 11px;
   font-weight: 800;
 }
+.comparison-workspace {
+  display: grid;
+  gap: 10px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.representation-tabs {
+  display: flex;
+  gap: 5px;
+  padding-top: 12px;
+}
+.representation-tabs button {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.representation-tabs button.active {
+  border-color: var(--forest);
+  background: #edf5f0;
+  color: var(--forest);
+}
+.code-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.code-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.code-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  background: #f7f9f6;
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 800;
+}
+.code-panel select {
+  width: min(65%, 180px);
+  height: 30px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.comparison-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
 .modal {
   width: min(500px, 100%);
   max-height: calc(100vh - 48px);

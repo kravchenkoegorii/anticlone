@@ -638,10 +638,10 @@ docs/
 - [ ] Analysis run: stage timeline, jobs table и live events.
 - [x] Results Pairs.
 - [x] Results Matrix heatmap.
-- [ ] Comparison workspace с двумя Monaco panels.
-- [ ] Переключение Original/Normalized/Tokens/AST.
-- [ ] Переход между matches и synchronized scroll.
-- [ ] Разложение score по алгоритмам.
+- [x] Comparison workspace с двумя Monaco panels.
+- [~] Переключение Original/Normalized/Tokens/AST: Original, Normalized и Tokens доступны в MVP; AST representation требует сохранения отдельного AST-артефакта.
+- [~] Переход между matches и synchronized scroll: synchronized scroll готов, выделение evidence в Monaco — следующий шаг.
+- [x] Разложение score по алгоритмам.
 - [x] Comments и review labels.
 - [~] Persistent deep links на run; pair/file/algorithm/match context — следующий шаг.
 - [x] CSV export pairwise scores, per-algorithm scores и review metadata.

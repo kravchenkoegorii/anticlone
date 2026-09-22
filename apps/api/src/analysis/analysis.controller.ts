@@ -18,6 +18,7 @@ import { AccessGuard, CsrfGuard } from '../auth/auth.guards.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
 import { CreateAnalysisRunDto, RetryAnalysisRunDto, UpdateReviewDto } from './analysis.dto.js';
 import { AnalysisService } from './analysis.service.js';
+import { ComparisonSourceService } from './comparison-source.service.js';
 import { ReportService } from './report.service.js';
 
 function userId(request: AuthenticatedRequest): string {
@@ -32,6 +33,7 @@ export class AnalysisController {
   constructor(
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(ReportService) private readonly reports: ReportService,
+    @Inject(ComparisonSourceService) private readonly sources: ComparisonSourceService,
   ) {}
 
   @Get('overview')
@@ -86,6 +88,11 @@ export class AnalysisController {
     @Body() dto: UpdateReviewDto,
   ) {
     return this.analysis.updateReview(userId(request), resultId, dto);
+  }
+
+  @Get('comparison-results/:resultId/source')
+  source(@Req() request: AuthenticatedRequest, @Param('resultId') resultId: string) {
+    return this.sources.get(userId(request), resultId);
   }
 
   @Post('analysis-runs/:runId/cancel')

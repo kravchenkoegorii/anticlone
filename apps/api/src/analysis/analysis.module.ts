@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { AuthModule } from '../auth/auth.module.js';
 import { AnalysisController } from './analysis.controller.js';
+import { ComparisonSourceService } from './comparison-source.service.js';
 import { ANALYSIS_QUEUE, createAnalysisQueue } from './analysis.queue.js';
 import { AnalysisService } from './analysis.service.js';
 import { ReportService } from './report.service.js';
@@ -12,6 +13,7 @@ import { ReportService } from './report.service.js';
   controllers: [AnalysisController],
   providers: [
     AnalysisService,
+    ComparisonSourceService,
     ReportService,
     {
       provide: ANALYSIS_QUEUE,
