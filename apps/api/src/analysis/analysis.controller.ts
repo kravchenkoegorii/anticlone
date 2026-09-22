@@ -17,6 +17,7 @@ import { AccessGuard, CsrfGuard } from '../auth/auth.guards.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
 import { CreateAnalysisRunDto, RetryAnalysisRunDto } from './analysis.dto.js';
 import { AnalysisService } from './analysis.service.js';
+import { ReportService } from './report.service.js';
 
 function userId(request: AuthenticatedRequest): string {
   if (request.user === undefined)
@@ -27,7 +28,33 @@ function userId(request: AuthenticatedRequest): string {
 @Controller()
 @UseGuards(AccessGuard)
 export class AnalysisController {
-  constructor(@Inject(AnalysisService) private readonly analysis: AnalysisService) {}
+  constructor(
+    @Inject(AnalysisService) private readonly analysis: AnalysisService,
+    @Inject(ReportService) private readonly reports: ReportService,
+  ) {}
+
+  @Get('analysis-runs/:runId/export/:format')
+  async export(
+    @Req() request: AuthenticatedRequest,
+    @Res() response: ServerResponse,
+    @Param('runId') runId: string,
+    @Param('format') format: string,
+  ): Promise<void> {
+    if (format !== 'csv' && format !== 'html' && format !== 'pdf') {
+      response.statusCode = 404;
+      response.end();
+      return;
+    }
+    const generated = await this.reports.generate(userId(request), runId, format);
+    response.statusCode = 200;
+    response.setHeader('Content-Type', generated.contentType);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="analysis-${generated.filename}"`,
+    );
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.end(generated.body);
+  }
 
   @Post('assignments/:assignmentId/analysis-runs')
   @HttpCode(202)

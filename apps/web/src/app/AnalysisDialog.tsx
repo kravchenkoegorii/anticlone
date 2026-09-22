@@ -178,7 +178,14 @@ export function AnalysisDialog({
 
             {run.status === 'COMPLETED' && (
               <div className="analysis-results">
-                <h3>Pair results</h3>
+                <div className="results-heading">
+                  <h3>Pair results</h3>
+                  <div className="report-links" aria-label="Export report">
+                    <a href={`/v1/analysis-runs/${run.id}/export/csv`}>CSV</a>
+                    <a href={`/v1/analysis-runs/${run.id}/export/html`}>HTML</a>
+                    <a href={`/v1/analysis-runs/${run.id}/export/pdf`}>PDF</a>
+                  </div>
+                </div>
                 <ResultsWorkspace results={run.results} />
               </div>
             )}

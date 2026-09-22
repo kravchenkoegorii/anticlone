@@ -5,12 +5,14 @@ import { AuthModule } from '../auth/auth.module.js';
 import { AnalysisController } from './analysis.controller.js';
 import { ANALYSIS_QUEUE, createAnalysisQueue } from './analysis.queue.js';
 import { AnalysisService } from './analysis.service.js';
+import { ReportService } from './report.service.js';
 
 @Module({
   imports: [AuthModule],
   controllers: [AnalysisController],
   providers: [
     AnalysisService,
+    ReportService,
     {
       provide: ANALYSIS_QUEUE,
       inject: [ConfigService],

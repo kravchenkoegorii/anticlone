@@ -644,9 +644,9 @@ docs/
 - [ ] Разложение score по алгоритмам.
 - [ ] Comments и review labels.
 - [ ] Persistent deep links на run, pair, file, algorithm и match.
-- [ ] CSV export pairwise scores, per-algorithm scores и review metadata.
-- [ ] Self-contained HTML report с конфигурацией запуска и evidence.
-- [ ] PDF report с итоговой сводкой, подозрительными парами и ключевыми fragments.
+- [x] CSV export pairwise scores, per-algorithm scores и review metadata.
+- [x] Self-contained HTML report с конфигурацией запуска и evidence.
+- [x] PDF report с итоговой сводкой, подозрительными парами и ключевыми fragments.
 
 ### UX и производительность
 
