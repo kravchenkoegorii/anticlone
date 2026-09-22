@@ -156,6 +156,25 @@ export class AnalysisService implements OnModuleDestroy {
     return this.json(run);
   }
 
+  async overview(userId: string) {
+    const runs = await this.prisma.client.analysisRun.findMany({
+      where: { assignment: { course: { members: { some: { userId } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 12,
+      select: {
+        id: true,
+        status: true,
+        progress: true,
+        createdAt: true,
+        completedAt: true,
+        assignment: {
+          select: { id: true, name: true, course: { select: { id: true, name: true } } },
+        },
+      },
+    });
+    return this.json(runs);
+  }
+
   async updateReview(userId: string, resultId: string, dto: UpdateReviewDto) {
     const result = await this.prisma.client.comparisonResult.findFirst({
       where: {

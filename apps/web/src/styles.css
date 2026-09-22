@@ -510,6 +510,40 @@ textarea:focus {
 .assignment-row:last-child {
   border-bottom: 0;
 }
+.overview-list {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+}
+.overview-run {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 22px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: 84px;
+}
+.overview-run:last-child {
+  border-bottom: 0;
+}
+.overview-run h2 {
+  margin-top: 5px;
+  font-size: 16px;
+}
+.overview-run small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.run-state {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
 .assignment-row h3 {
   margin-bottom: 5px;
   font-size: 16px;

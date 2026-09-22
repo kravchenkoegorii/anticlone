@@ -631,7 +631,7 @@ docs/
 ### Экраны
 
 - [x] Зафиксировать английский как единственный UI locale MVP; не смешивать английские labels с украинскими или русскими системными сообщениями.
-- [ ] Overview: активные runs, ошибки, последние задания.
+- [x] Overview: активные runs, ошибки, последние задания.
 - [ ] Courses и Assignments.
 - [ ] Assignment workspace: submissions, upload, runs, results, configuration.
 - [ ] Upload center и ingest preview.

@@ -34,6 +34,11 @@ export class AnalysisController {
     @Inject(ReportService) private readonly reports: ReportService,
   ) {}
 
+  @Get('overview')
+  overview(@Req() request: AuthenticatedRequest) {
+    return this.analysis.overview(userId(request));
+  }
+
   @Get('analysis-runs/:runId/export/:format')
   async export(
     @Req() request: AuthenticatedRequest,

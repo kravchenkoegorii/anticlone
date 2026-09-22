@@ -7,6 +7,7 @@ import {
   ApiError,
   type Assignment,
   type Course,
+  type OverviewRun,
   type ProgrammingLanguage,
   type User,
 } from './api.js';
@@ -165,6 +166,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           <span className="brand-mark">A</span> Antiplagitarism
         </Link>
         <nav>
+          <Link to="/overview">Overview</Link>
           <Link to="/courses">Courses</Link>
           <span className="user-chip">{user.displayName.slice(0, 1).toUpperCase()}</span>
           <button className="text-button" onClick={() => logout.mutate()}>
@@ -174,6 +176,63 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
       </header>
       <main className="workspace">{children}</main>
     </div>
+  );
+}
+
+function OverviewPage({ user }: { user: User }) {
+  const overview = useQuery({
+    queryKey: ['overview'],
+    queryFn: () => api<OverviewRun[]>('/overview'),
+  });
+  return (
+    <Shell user={user}>
+      <div className="page-heading">
+        <div>
+          <p className="kicker">Overview</p>
+          <h1>Recent analysis runs</h1>
+          <p>Track active work, failures, and completed batches across your courses.</p>
+        </div>
+        <Link className="primary-button compact button-link" to="/courses">
+          Open courses
+        </Link>
+      </div>
+      {overview.isPending ? (
+        <CardSkeletons />
+      ) : overview.isError ? (
+        <State title="Overview could not be loaded" detail={errorMessage(overview.error)} />
+      ) : overview.data.length === 0 ? (
+        <State
+          title="No analysis runs yet"
+          detail="Upload a ZIP to an assignment, then start analysis to see results here."
+          action={
+            <Link className="primary-button button-link" to="/courses">
+              Go to courses
+            </Link>
+          }
+        />
+      ) : (
+        <div className="overview-list">
+          {overview.data.map((run) => (
+            <article className="overview-run" key={run.id}>
+              <div>
+                <p className="kicker">{run.assignment.course.name}</p>
+                <h2>{run.assignment.name}</h2>
+                <small>Run {run.id}</small>
+              </div>
+              <div className="run-state">
+                <span className={`status-pill status-${run.status.toLowerCase()}`}>
+                  {run.status.replaceAll('_', ' ')}
+                </span>
+                <strong>{run.progress}%</strong>
+              </div>
+              <Link className="card-link" to={`/courses/${run.assignment.course.id}`}>
+                Open assignment →
+              </Link>
+            </article>
+          ))}
+        </div>
+      )}
+    </Shell>
   );
 }
 
@@ -539,6 +598,10 @@ export function App() {
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route
+        path="/overview"
+        element={<Protected>{(user) => <OverviewPage user={user} />}</Protected>}
+      />
       <Route
         path="/courses"
         element={<Protected>{(user) => <CoursesPage user={user} />}</Protected>}

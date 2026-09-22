@@ -36,6 +36,15 @@ export interface AnalysisRun {
   results: ComparisonResult[];
 }
 
+export interface OverviewRun {
+  id: string;
+  status: AnalysisRun['status'];
+  progress: number;
+  createdAt: string;
+  completedAt: string | null;
+  assignment: { id: string; name: string; course: { id: string; name: string } };
+}
+
 export interface AnalysisJob {
   id: string;
   algorithm: string;
