@@ -544,6 +544,33 @@ textarea:focus {
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
+.run-jobs-list {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.run-jobs-list article {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 18px;
+  align-items: center;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.run-jobs-list article:last-child {
+  border-bottom: 0;
+}
+.run-jobs-list span,
+.run-jobs-list small {
+  color: var(--muted);
+}
+.run-results-section {
+  display: grid;
+  gap: 0;
+}
 .assignment-row h3 {
   margin-bottom: 5px;
   font-size: 16px;

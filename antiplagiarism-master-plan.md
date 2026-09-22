@@ -643,7 +643,7 @@ docs/
 - [ ] Переход между matches и synchronized scroll.
 - [ ] Разложение score по алгоритмам.
 - [x] Comments и review labels.
-- [ ] Persistent deep links на run, pair, file, algorithm и match.
+- [~] Persistent deep links на run; pair/file/algorithm/match context — следующий шаг.
 - [x] CSV export pairwise scores, per-algorithm scores и review metadata.
 - [x] Self-contained HTML report с конфигурацией запуска и evidence.
 - [x] PDF report с итоговой сводкой, подозрительными парами и ключевыми fragments.

@@ -5,6 +5,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-rou
 import {
   api,
   ApiError,
+  type AnalysisRun,
   type Assignment,
   type Course,
   type OverviewRun,
@@ -13,6 +14,7 @@ import {
 } from './api.js';
 import { UploadDialog } from './UploadDialog.js';
 import { AnalysisDialog } from './AnalysisDialog.js';
+import { ResultsWorkspace } from './ResultsWorkspace.js';
 
 const languages: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVASCRIPT', label: 'JavaScript' },
@@ -225,13 +227,84 @@ function OverviewPage({ user }: { user: User }) {
                 </span>
                 <strong>{run.progress}%</strong>
               </div>
-              <Link className="card-link" to={`/courses/${run.assignment.course.id}`}>
-                Open assignment →
+              <Link className="card-link" to={`/analysis-runs/${run.id}`}>
+                Open run →
               </Link>
             </article>
           ))}
         </div>
       )}
+    </Shell>
+  );
+}
+
+function RunPage({ user }: { user: User }) {
+  const { runId = '' } = useParams();
+  const run = useQuery({
+    queryKey: ['analysis-run', runId],
+    queryFn: () => api<AnalysisRun>(`/analysis-runs/${runId}`),
+    retry: false,
+  });
+  if (run.isPending)
+    return (
+      <Shell user={user}>
+        <CardSkeletons />
+      </Shell>
+    );
+  if (run.isError) {
+    return (
+      <Shell user={user}>
+        <State title="Analysis run could not be loaded" detail={errorMessage(run.error)} />
+      </Shell>
+    );
+  }
+  return (
+    <Shell user={user}>
+      <Link className="back-link" to="/overview">
+        ← Overview
+      </Link>
+      <div className="page-heading">
+        <div>
+          <p className="kicker">Analysis run</p>
+          <h1>Run results</h1>
+          <p>Run {run.data.id}</p>
+        </div>
+        <span className={`status-pill status-${run.data.status.toLowerCase()}`}>
+          {run.data.status.replaceAll('_', ' ')} · {run.data.progress}%
+        </span>
+      </div>
+      <section className="section">
+        <div className="section-title">
+          <div>
+            <h2>Algorithm jobs</h2>
+            <p>Each method is independently durable and retryable.</p>
+          </div>
+          <span>{run.data.jobs.length} total</span>
+        </div>
+        <div className="run-jobs-list">
+          {run.data.jobs.map((job) => (
+            <article key={job.id}>
+              <strong>{job.algorithm.replaceAll('_', ' ')}</strong>
+              <span>{job.status}</span>
+              <small>
+                Attempt {job.attempt}
+                {job.durationMs === null ? '' : ` · ${String(job.durationMs)} ms`}
+              </small>
+            </article>
+          ))}
+        </div>
+      </section>
+      {run.data.status === 'COMPLETED' || run.data.status === 'PARTIALLY_COMPLETED' ? (
+        <section className="section run-results-section">
+          <div className="section-title">
+            <div>
+              <h2>Pair results</h2>
+              <p>Explore the pair list or similarity matrix.</p>
+            </div>
+          </div>
+          <ResultsWorkspace results={run.data.results} />
+        </section>
+      ) : null}
     </Shell>
   );
 }
@@ -601,6 +674,10 @@ export function App() {
       <Route
         path="/overview"
         element={<Protected>{(user) => <OverviewPage user={user} />}</Protected>}
+      />
+      <Route
+        path="/analysis-runs/:runId"
+        element={<Protected>{(user) => <RunPage user={user} />}</Protected>}
       />
       <Route
         path="/courses"
