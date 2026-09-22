@@ -143,7 +143,12 @@ export class AnalysisService implements OnModuleDestroy {
         jobs: { orderBy: { createdAt: 'asc' } },
         results: {
           orderBy: { overallScore: 'desc' },
-          include: { scores: true, fragments: true },
+          include: {
+            scores: true,
+            fragments: true,
+            leftSubmission: { select: { id: true, studentName: true } },
+            rightSubmission: { select: { id: true, studentName: true } },
+          },
         },
       },
     });

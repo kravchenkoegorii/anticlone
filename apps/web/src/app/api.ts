@@ -49,6 +49,8 @@ export interface AnalysisJob {
 
 export interface ComparisonResult {
   id: string;
+  leftSubmission: { id: string; studentName: string };
+  rightSubmission: { id: string; studentName: string };
   overallScore: number;
   algorithmScores: Record<string, number>;
   fragments: {

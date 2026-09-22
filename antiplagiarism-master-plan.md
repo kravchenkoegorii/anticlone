@@ -624,20 +624,20 @@ docs/
 
 ### Подготовка
 
-- [ ] Перед frontend-реализацией установить и прочитать `web-design-guidelines`.
-- [ ] Установить и прочитать `vercel-react-best-practices`.
-- [ ] Зафиксировать design tokens и единую similarity/risk scale.
+- [x] Перед frontend-реализацией установить и прочитать `web-design-guidelines`.
+- [x] Установить и прочитать `vercel-react-best-practices`.
+- [x] Зафиксировать design tokens и единую similarity/risk scale.
 
 ### Экраны
 
-- [ ] Зафиксировать английский как единственный UI locale MVP; не смешивать английские labels с украинскими или русскими системными сообщениями.
+- [x] Зафиксировать английский как единственный UI locale MVP; не смешивать английские labels с украинскими или русскими системными сообщениями.
 - [ ] Overview: активные runs, ошибки, последние задания.
 - [ ] Courses и Assignments.
 - [ ] Assignment workspace: submissions, upload, runs, results, configuration.
 - [ ] Upload center и ingest preview.
 - [ ] Analysis run: stage timeline, jobs table и live events.
-- [ ] Results Pairs.
-- [ ] Results Matrix heatmap.
+- [x] Results Pairs.
+- [x] Results Matrix heatmap.
 - [ ] Comparison workspace с двумя Monaco panels.
 - [ ] Переключение Original/Normalized/Tokens/AST.
 - [ ] Переход между matches и synchronized scroll.

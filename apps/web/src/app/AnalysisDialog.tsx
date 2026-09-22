@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, type AnalysisRun, type Assignment } from './api.js';
+import { ResultsWorkspace } from './ResultsWorkspace.js';
 
 const terminal = new Set(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED']);
 
@@ -178,32 +179,7 @@ export function AnalysisDialog({
             {run.status === 'COMPLETED' && (
               <div className="analysis-results">
                 <h3>Pair results</h3>
-                {run.results.map((result, index) => (
-                  <article key={result.id}>
-                    <div>
-                      <strong>Pair {index + 1}</strong>
-                      <span>{Math.round(result.overallScore * 100)}%</span>
-                    </div>
-                    <dl className="algorithm-scores" aria-label="Algorithm score breakdown">
-                      {Object.entries(result.algorithmScores).map(([algorithm, score]) => (
-                        <div key={algorithm}>
-                          <dt>{algorithm.replaceAll('_', ' ')}</dt>
-                          <dd>{Math.round(score * 100)}%</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    {result.fragments.length === 0 ? (
-                      <p>No exact normalized match for this representation.</p>
-                    ) : (
-                      result.fragments.map((fragment) => (
-                        <p key={fragment.id}>
-                          {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine} ↔{' '}
-                          {fragment.rightFilePath}:{fragment.rightStartLine}–{fragment.rightEndLine}
-                        </p>
-                      ))
-                    )}
-                  </article>
-                ))}
+                <ResultsWorkspace results={run.results} />
               </div>
             )}
 

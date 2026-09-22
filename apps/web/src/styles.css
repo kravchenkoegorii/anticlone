@@ -14,6 +14,12 @@
   --accent-dark: #bde445;
   --forest: #173f35;
   --danger: #a33b32;
+  --risk-low: #2f7651;
+  --risk-low-surface: #eaf5ed;
+  --risk-review: #8a6917;
+  --risk-review-surface: #fff5d7;
+  --risk-high: #9e352d;
+  --risk-high-surface: #fdebe8;
   --shadow: 0 24px 70px rgb(20 42 34 / 10%);
 }
 
@@ -58,6 +64,15 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.48;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid rgb(82 123 108 / 45%);
+  outline-offset: 3px;
 }
 
 .auth-layout {
@@ -537,6 +552,181 @@ textarea:focus {
   padding: 24px;
   background: rgb(10 24 19 / 56%);
   backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+}
+.risk-pill {
+  display: inline-flex;
+  width: fit-content;
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.risk-low {
+  background: var(--risk-low-surface);
+  color: var(--risk-low);
+}
+.risk-review {
+  background: var(--risk-review-surface);
+  color: var(--risk-review);
+}
+.risk-high {
+  background: var(--risk-high-surface);
+  color: var(--risk-high);
+}
+.pair-result {
+  content-visibility: auto;
+  contain-intrinsic-size: 180px;
+}
+.results-workspace {
+  display: grid;
+  gap: 14px;
+}
+.result-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.result-tabs button {
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+.result-tabs button.active {
+  border-color: var(--forest);
+  color: var(--forest);
+}
+.pair-results {
+  display: grid;
+  gap: 10px;
+}
+.pair-result {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.pair-result.selected {
+  border-color: #9aafa5;
+}
+.pair-summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.pair-summary > span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.pair-summary strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pair-summary small,
+.pair-details > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pair-details {
+  display: grid;
+  gap: 12px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.algorithm-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 12px;
+}
+.algorithm-scores div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+.algorithm-scores dt {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.algorithm-scores dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.fragment-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 19px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fragment-list code {
+  color: var(--forest);
+  font-size: 11px;
+}
+.matrix-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.similarity-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.similarity-matrix caption {
+  padding: 12px;
+  color: var(--muted);
+  text-align: left;
+}
+.similarity-matrix th,
+.similarity-matrix td {
+  min-width: 74px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.similarity-matrix th {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 700;
+}
+.similarity-matrix td {
+  font-variant-numeric: tabular-nums;
+}
+.matrix-cell {
+  width: 100%;
+  min-height: 32px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.matrix-empty {
+  color: #a4aaa6;
+}
+.result-empty {
+  padding: 16px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 13px;
 }
 .modal {
   width: min(500px, 100%);
