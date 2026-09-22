@@ -656,7 +656,7 @@ docs/
 - [ ] Добавить keyboard navigation и focus management.
 - [ ] Реализовать empty/loading/error/reconnecting/partial states.
 - [ ] Проверить светлую и тёмную темы.
-- [ ] Сделать desktop-first layout с приемлемой tablet adaptation.
+- [x] Сделать desktop-first layout с приемлемой tablet adaptation.
 
 ### Acceptance check
 

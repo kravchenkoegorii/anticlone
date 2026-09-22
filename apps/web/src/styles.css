@@ -1273,4 +1273,22 @@ textarea:focus {
   .ingestion-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .overview-run,
+  .run-jobs-list article {
+    grid-template-columns: 1fr auto;
+  }
+  .overview-run .card-link,
+  .run-jobs-list article small {
+    grid-column: 1 / -1;
+  }
+  .review-editor {
+    grid-template-columns: 1fr;
+  }
+  .review-editor button {
+    width: 100%;
+  }
+  .results-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
