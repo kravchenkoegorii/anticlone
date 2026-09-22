@@ -1,7 +1,7 @@
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { useQuery } from '@tanstack/react-query';
 import type * as Monaco from 'monaco-editor';
-import { useMemo, useState } from 'react';
+import { type KeyboardEvent, useMemo, useState } from 'react';
 
 import { api, type ComparisonResult } from './api.js';
 
@@ -78,7 +78,12 @@ export function ComparisonWorkspace({
 
   return (
     <section className="comparison-workspace" aria-label="Source comparison workspace">
-      <div className="representation-tabs" role="tablist" aria-label="Code representation">
+      <div
+        aria-label="Code representation"
+        className="representation-tabs"
+        onKeyDown={cycleTabs}
+        role="tablist"
+      >
         {representations.map((item) => (
           <button
             aria-selected={representation === item}
@@ -191,4 +196,14 @@ function languageFor(path: string): string {
         : extension === 'go'
           ? 'go'
           : 'javascript';
+}
+
+function cycleTabs(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const current = tabs.indexOf(event.target as HTMLButtonElement);
+  if (current < 0 || tabs.length === 0) return;
+  event.preventDefault();
+  const direction = event.key === 'ArrowRight' ? 1 : -1;
+  tabs[(current + direction + tabs.length) % tabs.length]?.focus();
 }

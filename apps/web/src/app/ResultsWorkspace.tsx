@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { type KeyboardEvent, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { api, type ComparisonResult } from './api.js';
@@ -60,7 +61,7 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
 
   return (
     <section className="results-workspace" aria-label="Analysis results">
-      <div className="result-tabs" role="tablist" aria-label="Result view">
+      <div aria-label="Result view" className="result-tabs" onKeyDown={cycleTabs} role="tablist">
         <button
           aria-selected={view === 'pairs'}
           className={view === 'pairs' ? 'active' : ''}
@@ -82,58 +83,24 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
       </div>
 
       {view === 'pairs' ? (
-        <div className="pair-results" role="tabpanel">
-          {results.map((result) => {
-            const risk = riskForScore(result.overallScore);
-            const isSelected = result.id === selected?.id;
-            const current = reviews[result.id] ?? result;
-            return (
-              <article className={`pair-result ${isSelected ? 'selected' : ''}`} key={result.id}>
-                <button
-                  aria-pressed={isSelected}
-                  className="pair-summary"
-                  onClick={() => updateContext({ pair: result.id, match: undefined })}
-                  type="button"
-                >
-                  <span>
-                    <strong>
-                      {result.leftSubmission.studentName} ↔ {result.rightSubmission.studentName}
-                    </strong>
-                    <small>{result.fragments.length} evidence fragment(s)</small>
-                  </span>
-                  <span className={`risk-pill risk-${risk.level}`}>
-                    {formatPercent(result.overallScore)} · {risk.label}
-                  </span>
-                </button>
-                {isSelected && (
-                  <>
-                    <PairDetails
-                      error={review.error instanceof Error ? review.error.message : undefined}
-                      isSaving={review.isPending}
-                      onSave={(label, comment) => review.mutate({ id: result.id, label, comment })}
-                      onSelectFragment={(fragment) =>
-                        updateContext({
-                          match: fragment.id,
-                          leftFile: fragment.leftFilePath,
-                          rightFile: fragment.rightFilePath,
-                          algorithm: fragment.algorithm,
-                        })
-                      }
-                      result={{ ...result, ...current }}
-                    />
-                    <ComparisonWorkspace
-                      key={selectedFragment?.id ?? 'no-fragment'}
-                      result={{ ...result, ...current }}
-                      {...(selectedFragment === undefined
-                        ? {}
-                        : { activeFragment: selectedFragment })}
-                    />
-                  </>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        <VirtualPairResults
+          onSave={(result, label, comment) => review.mutate({ id: result.id, label, comment })}
+          onSelect={(result) => updateContext({ pair: result.id, match: undefined })}
+          onSelectFragment={(fragment) =>
+            updateContext({
+              match: fragment.id,
+              leftFile: fragment.leftFilePath,
+              rightFile: fragment.rightFilePath,
+              algorithm: fragment.algorithm,
+            })
+          }
+          results={results}
+          reviewError={review.error instanceof Error ? review.error.message : undefined}
+          reviewPending={review.isPending}
+          reviews={reviews}
+          selectedFragment={selectedFragment}
+          selectedId={selected?.id}
+        />
       ) : (
         <div className="matrix-wrap" role="tabpanel">
           <table className="similarity-matrix">
@@ -190,6 +157,101 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+function VirtualPairResults({
+  results,
+  selectedId,
+  selectedFragment,
+  reviews,
+  onSelect,
+  onSelectFragment,
+  onSave,
+  reviewPending,
+  reviewError,
+}: {
+  results: ComparisonResult[];
+  selectedId: string | undefined;
+  selectedFragment: ComparisonResult['fragments'][number] | undefined;
+  reviews: Record<string, Pick<ComparisonResult, 'reviewLabel' | 'reviewComment'>>;
+  onSelect: (result: ComparisonResult) => void;
+  onSelectFragment: (fragment: ComparisonResult['fragments'][number]) => void;
+  onSave: (result: ComparisonResult, label: string, comment: string) => void;
+  reviewPending: boolean;
+  reviewError: string | undefined;
+}) {
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
+  // TanStack Virtual owns DOM measurements outside React's memoization model.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: results.length,
+    getScrollElement: () => scrollElement,
+    estimateSize: () => 86,
+    overscan: 5,
+  });
+
+  return (
+    <div className="pair-results" ref={setScrollElement} role="tabpanel">
+      <div
+        className="virtual-pair-list"
+        style={{ height: `${String(virtualizer.getTotalSize())}px` }}
+      >
+        {virtualizer.getVirtualItems().map((row) => {
+          const result = results[row.index];
+          if (result === undefined) return null;
+          const isSelected = result.id === selectedId;
+          const current = reviews[result.id] ?? result;
+          const reviewedResult = { ...result, ...current };
+          const risk = riskForScore(result.overallScore);
+          return (
+            <div
+              data-index={row.index}
+              key={row.key}
+              ref={virtualizer.measureElement}
+              style={{ transform: `translateY(${String(row.start)}px)` }}
+            >
+              <article className={`pair-result ${isSelected ? 'selected' : ''}`}>
+                <button
+                  aria-pressed={isSelected}
+                  className="pair-summary"
+                  onClick={() => onSelect(result)}
+                  type="button"
+                >
+                  <span>
+                    <strong>
+                      {result.leftSubmission.studentName} ↔ {result.rightSubmission.studentName}
+                    </strong>
+                    <small>{result.fragments.length} evidence fragment(s)</small>
+                  </span>
+                  <span className={`risk-pill risk-${risk.level}`}>
+                    {formatPercent(result.overallScore)} · {risk.label}
+                  </span>
+                </button>
+                {isSelected && (
+                  <>
+                    <PairDetails
+                      error={reviewError}
+                      isSaving={reviewPending}
+                      onSave={(label, comment) => onSave(result, label, comment)}
+                      onSelectFragment={onSelectFragment}
+                      result={reviewedResult}
+                    />
+                    <ComparisonWorkspace
+                      key={selectedFragment?.id ?? 'no-fragment'}
+                      result={reviewedResult}
+                      {...(selectedFragment === undefined
+                        ? {}
+                        : { activeFragment: selectedFragment })}
+                    />
+                  </>
+                )}
+              </article>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -286,4 +348,14 @@ function ReviewEditor({
 
 function pairKey(left: string, right: string): string {
   return left < right ? `${left}\u0000${right}` : `${right}\u0000${left}`;
+}
+
+function cycleTabs(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const current = tabs.indexOf(event.target as HTMLButtonElement);
+  if (current < 0 || tabs.length === 0) return;
+  event.preventDefault();
+  const direction = event.key === 'ArrowRight' ? 1 : -1;
+  tabs[(current + direction + tabs.length) % tabs.length]?.focus();
 }

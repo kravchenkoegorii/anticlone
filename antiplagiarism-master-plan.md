@@ -650,10 +650,10 @@ docs/
 
 ### UX и производительность
 
-- [ ] Виртуализировать большие таблицы и списки.
+- [x] Виртуализировать большие таблицы и списки: pair results используют TanStack Virtual и измеряют раскрытые строки.
 - [ ] Не пересортировывать активную jobs table неожиданно.
 - [ ] Не кодировать состояние только цветом.
-- [ ] Добавить keyboard navigation и focus management.
+- [x] Добавить keyboard navigation и focus management: нативный focus-visible и ArrowLeft/ArrowRight navigation для tablists.
 - [ ] Реализовать empty/loading/error/reconnecting/partial states.
 - [ ] Проверить светлую и тёмную темы.
 - [x] Сделать desktop-first layout с приемлемой tablet adaptation.

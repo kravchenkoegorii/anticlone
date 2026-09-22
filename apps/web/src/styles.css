@@ -662,8 +662,19 @@ textarea:focus {
   color: var(--forest);
 }
 .pair-results {
-  display: grid;
-  gap: 10px;
+  max-height: min(72vh, 880px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.virtual-pair-list {
+  position: relative;
+}
+.virtual-pair-list > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: 10px;
 }
 .pair-result {
   overflow: hidden;
