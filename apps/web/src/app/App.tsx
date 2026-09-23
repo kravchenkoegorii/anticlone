@@ -250,7 +250,7 @@ function OverviewPage({ user }: { user: User }) {
               <div>
                 <p className="kicker">{run.assignment.course.name}</p>
                 <h2>{run.assignment.name}</h2>
-                <small>Run {run.id}</small>
+                <small>{runDateFormatter.format(new Date(run.createdAt))}</small>
               </div>
               <div className="run-state">
                 <span className={`status-pill status-${run.status.toLowerCase()}`}>
@@ -329,7 +329,6 @@ function RunPage({ user }: { user: User }) {
         <div>
           <p className="kicker">Analysis run</p>
           <h1>Run results</h1>
-          <p>Run {run.data.id}</p>
           {!['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED'].includes(
             run.data.status,
           ) && (
