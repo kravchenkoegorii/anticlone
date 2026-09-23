@@ -7,6 +7,42 @@ import { api, type ComparisonResult } from './api.js';
 import { ComparisonWorkspace } from './ComparisonWorkspace.js';
 import { formatPercent, riskForScore } from './similarity.js';
 
+type EvidenceFragment = ComparisonResult['fragments'][number];
+
+interface EvidenceGroup {
+  fragment: EvidenceFragment;
+  algorithms: string[];
+}
+
+function algorithmLabel(algorithm: string): string {
+  return algorithm
+    .toLowerCase()
+    .split('_')
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function groupEvidenceFragments(fragments: EvidenceFragment[]): EvidenceGroup[] {
+  const groups = new Map<string, EvidenceGroup>();
+  for (const fragment of fragments) {
+    const key = [
+      fragment.leftFilePath,
+      fragment.leftStartLine,
+      fragment.leftEndLine,
+      fragment.rightFilePath,
+      fragment.rightStartLine,
+      fragment.rightEndLine,
+    ].join(':');
+    const current = groups.get(key);
+    if (current === undefined) {
+      groups.set(key, { fragment, algorithms: [fragment.algorithm] });
+    } else if (!current.algorithms.includes(fragment.algorithm)) {
+      current.algorithms.push(fragment.algorithm);
+    }
+  }
+  return [...groups.values()];
+}
+
 export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'matrix' ? 'matrix' : 'pairs';
@@ -204,6 +240,11 @@ function VirtualPairResults({
           const current = reviews[result.id] ?? result;
           const reviewedResult = { ...result, ...current };
           const risk = riskForScore(result.overallScore);
+          const evidenceGroups = groupEvidenceFragments(result.fragments);
+          const confirmationCount = evidenceGroups.reduce(
+            (total, group) => total + group.algorithms.length,
+            0,
+          );
           return (
             <div
               data-index={row.index}
@@ -222,7 +263,10 @@ function VirtualPairResults({
                     <strong>
                       {result.leftSubmission.studentName} ↔ {result.rightSubmission.studentName}
                     </strong>
-                    <small>{result.fragments.length} evidence fragment(s)</small>
+                    <small>
+                      {evidenceGroups.length} distinct match(es) · {confirmationCount} method
+                      confirmation(s)
+                    </small>
                   </span>
                   <span className={`risk-pill risk-${risk.level}`}>
                     {formatPercent(result.overallScore)} · {risk.label}
@@ -268,6 +312,7 @@ function PairDetails({
   error?: string | undefined;
   onSelectFragment: (fragment: ComparisonResult['fragments'][number]) => void;
 }) {
+  const evidenceGroups = groupEvidenceFragments(result.fragments);
   return (
     <div className="pair-details">
       <dl className="algorithm-scores" aria-label="Algorithm score breakdown">
@@ -281,21 +326,32 @@ function PairDetails({
       {result.fragments.length === 0 ? (
         <p>No exact normalized fragment is available for this representation.</p>
       ) : (
-        <ol className="fragment-list">
-          {result.fragments.map((fragment) => (
-            <li key={fragment.id}>
-              <button onClick={() => onSelectFragment(fragment)} type="button">
-                <code>
-                  {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine}
-                </code>{' '}
-                ↔{' '}
-                <code>
-                  {fragment.rightFilePath}:{fragment.rightStartLine}–{fragment.rightEndLine}
-                </code>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <>
+          <p className="evidence-intro">
+            Similar locations are grouped; methods show independent confirmations.
+          </p>
+          <ol className="fragment-list">
+            {evidenceGroups.map(({ fragment, algorithms }) => (
+              <li key={fragment.id}>
+                <button onClick={() => onSelectFragment(fragment)} type="button">
+                  <span className="fragment-location">
+                    <code>
+                      {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine}
+                    </code>{' '}
+                    ↔{' '}
+                    <code>
+                      {fragment.rightFilePath}:{fragment.rightStartLine}–{fragment.rightEndLine}
+                    </code>
+                  </span>
+                  <span className="fragment-methods">
+                    Confirmed by {algorithms.length} method{algorithms.length === 1 ? '' : 's'}:{' '}
+                    {algorithms.map(algorithmLabel).join(', ')}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       <ReviewEditor
         error={error}

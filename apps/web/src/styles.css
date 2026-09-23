@@ -938,6 +938,20 @@ textarea:focus {
   color: inherit;
   text-align: left;
 }
+.fragment-location,
+.fragment-methods {
+  display: block;
+}
+.fragment-methods,
+.evidence-intro {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.evidence-intro {
+  margin: 0 0 -5px;
+}
 .fragment-list button:hover {
   border-color: #a8bcb0;
   background: #f3f7f4;
