@@ -146,6 +146,7 @@ function Field({
   type?: string;
   autoComplete?: string;
   minLength?: number;
+  defaultValue?: string;
 }) {
   return (
     <label className="field">
@@ -476,10 +477,6 @@ function CoursesPage({ user }: { user: User }) {
                   <dt>Assignments</dt>
                   <dd>{course._count?.assignments ?? 0}</dd>
                 </div>
-                <div>
-                  <dt>Members</dt>
-                  <dd>{course._count?.members ?? 1}</dd>
-                </div>
               </dl>
               <span className="card-link">Open course →</span>
             </Link>
@@ -495,6 +492,7 @@ function CoursePage({ user }: { user: User }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [uploadAssignment, setUploadAssignment] = useState<Assignment>();
   const [analysisAssignment, setAnalysisAssignment] = useState<Assignment>();
   const course = useQuery({
@@ -525,6 +523,23 @@ function CoursePage({ user }: { user: User }) {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['courses'] });
       void navigate('/courses');
+    },
+  });
+  const update = useMutation({
+    mutationFn: (form: FormData) =>
+      api<Course>(`/courses/${courseId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: formString(form, 'name'),
+          description: formString(form, 'description'),
+        }),
+      }),
+    onSuccess: async () => {
+      setShowEdit(false);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['course', courseId] }),
+        client.invalidateQueries({ queryKey: ['courses'] }),
+      ]);
     },
   });
 
@@ -576,6 +591,9 @@ function CoursePage({ user }: { user: User }) {
           >
             Delete course
           </button>
+          <button className="secondary-button compact" onClick={() => setShowEdit(true)}>
+            Edit course
+          </button>
           <button className="primary-button compact" onClick={() => setShowCreate(true)}>
             New assignment
           </button>
@@ -621,6 +639,33 @@ function CoursePage({ user }: { user: User }) {
               </button>
               <button className="primary-button" disabled={create.isPending}>
                 Create assignment
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {showEdit && (
+        <Modal title="Edit course" onClose={() => setShowEdit(false)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              update.mutate(new FormData(event.currentTarget));
+            }}
+          >
+            <Field defaultValue={course.data.name} label="Course name" name="name" minLength={2} />
+            <label className="field">
+              <span>
+                Description <small>Optional</small>
+              </span>
+              <textarea defaultValue={course.data.description ?? ''} name="description" rows={4} />
+            </label>
+            {update.isError && <div className="error">{errorMessage(update.error)}</div>}
+            <div className="modal-actions">
+              <button className="secondary-button" onClick={() => setShowEdit(false)} type="button">
+                Cancel
+              </button>
+              <button className="primary-button" disabled={update.isPending}>
+                {update.isPending ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </form>

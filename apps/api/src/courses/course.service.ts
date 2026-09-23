@@ -39,7 +39,7 @@ export class CourseService {
   listCourses(userId: string) {
     return this.prisma.client.course.findMany({
       where: { members: { some: { userId } } },
-      include: { _count: { select: { assignments: true, members: true } } },
+      include: { _count: { select: { assignments: true } } },
       orderBy: { updatedAt: 'desc' },
     });
   }

@@ -10,7 +10,7 @@ export interface Course {
   description: string | null;
   createdAt: string;
   updatedAt: string;
-  _count?: { assignments: number; members: number };
+  _count?: { assignments: number };
   assignments?: Assignment[];
 }
 
