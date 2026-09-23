@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import { AnalyzerClientService, mapLanguage } from './analyzer-client.service.js';
 import { type AnalysisQueuePayload, redisConnection } from './analysis-queue.js';
+import { hybridScore } from './hybrid-score.js';
 
 class CanceledRunError extends Error {}
 
@@ -377,13 +378,26 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
     }
     const persistedScores = await transaction.algorithmScore.findMany({
       where: { comparisonResultId: result.id },
-      select: { score: true },
+      select: { algorithm: true, score: true },
     });
+    const configurations = await transaction.analysisAlgorithmConfig.findMany({
+      where: { analysisRunId: runId },
+      select: { algorithm: true, weight: true },
+    });
+    const weights = new Map(
+      configurations.map((configuration) => [configuration.algorithm, configuration.weight]),
+    );
     await transaction.comparisonResult.update({
       where: { id: result.id },
       data: {
         algorithmScores,
-        overallScore: Math.max(...persistedScores.map((score) => score.score)),
+        overallScore: hybridScore(
+          persistedScores.map((score) => ({
+            algorithm: score.algorithm,
+            score: score.score,
+            weight: weights.get(score.algorithm) ?? 1,
+          })),
+        ),
       },
     });
   }
