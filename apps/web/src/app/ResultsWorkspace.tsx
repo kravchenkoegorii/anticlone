@@ -46,7 +46,8 @@ function groupEvidenceFragments(fragments: EvidenceFragment[]): EvidenceGroup[] 
 export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'matrix' ? 'matrix' : 'pairs';
-  const selectedId = searchParams.get('pair') ?? results[0]?.id;
+  const pairParam = searchParams.get('pair');
+  const selectedId = pairParam === 'none' ? undefined : (pairParam ?? results[0]?.id);
   const [reviews, setReviews] = useState<
     Record<string, Pick<ComparisonResult, 'reviewLabel' | 'reviewComment'>>
   >({});
@@ -62,7 +63,8 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
         [result.id]: { reviewLabel: result.reviewLabel, reviewComment: result.reviewComment },
       })),
   });
-  const selected = results.find((result) => result.id === selectedId) ?? results[0];
+  const selected =
+    selectedId === undefined ? undefined : results.find((result) => result.id === selectedId);
   const selectedFragment = selected?.fragments.find(
     (fragment) => fragment.id === searchParams.get('match'),
   );
@@ -121,7 +123,12 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
       {view === 'pairs' ? (
         <VirtualPairResults
           onSave={(result, label, comment) => review.mutate({ id: result.id, label, comment })}
-          onSelect={(result) => updateContext({ pair: result.id, match: undefined })}
+          onSelect={(result) =>
+            updateContext({
+              pair: result.id === selectedId ? 'none' : result.id,
+              match: undefined,
+            })
+          }
           onSelectFragment={(fragment) =>
             updateContext({
               match: fragment.id,
