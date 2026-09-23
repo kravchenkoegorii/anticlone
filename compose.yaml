@@ -94,6 +94,8 @@ services:
       S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
     ports:
       - '3001:3001'
+    cpus: ${ORCHESTRATOR_CPU_LIMIT:-1.0}
+    mem_limit: ${ORCHESTRATOR_MEMORY_LIMIT:-512m}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -133,6 +135,8 @@ services:
       S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
     ports:
       - '50051:50051'
+    cpus: ${ANALYZER_CPU_LIMIT:-2.0}
+    mem_limit: ${ANALYZER_MEMORY_LIMIT:-1g}
     depends_on:
       minio-init:
         condition: service_completed_successfully

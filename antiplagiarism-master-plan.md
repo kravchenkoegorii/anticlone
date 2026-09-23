@@ -680,7 +680,7 @@ docs/
 
 - [x] Составить threat model: auth, tenancy, archives, object keys, presigned URLs, denial of service (`docs/threat-model.md`).
 - [ ] Проверить все IDOR/ownership paths.
-- [~] Ограничить upload, run frequency, CPU time, memory и concurrency: upload/session/ZIP limits и run throttle готовы; resource limits analyzer/worker подлежат нагрузочному тесту.
+- [~] Ограничить upload, run frequency, CPU time, memory и concurrency: upload/session/ZIP limits, run throttle, Compose CPU/memory caps для analyzer/orchestrator и timeout/concurrency defaults готовы; practical values подлежат нагрузочному тесту.
 - [x] Защитить логи и ошибки от утечки кода, tokens и internal paths: structured logging redacts sensitive fields, suppresses long strings, omits stack traces and strips query strings from request paths.
 - [ ] Проверить dependencies и container images.
 - [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
