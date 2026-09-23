@@ -58,17 +58,25 @@ export class CourseService {
               take: 1,
               select: { status: true },
             },
+            analysisRuns: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { id: true, status: true, progress: true, completedAt: true },
+            },
           },
         },
       },
     });
     return {
       ...course,
-      assignments: course.assignments.map(({ _count, ingestionManifests, ...assignment }) => ({
-        ...assignment,
-        submissionCount: _count.submissions,
-        ingestionStatus: ingestionManifests[0]?.status ?? null,
-      })),
+      assignments: course.assignments.map(
+        ({ _count, ingestionManifests, analysisRuns, ...assignment }) => ({
+          ...assignment,
+          submissionCount: _count.submissions,
+          ingestionStatus: ingestionManifests[0]?.status ?? null,
+          latestAnalysis: analysisRuns[0] ?? null,
+        }),
+      ),
     };
   }
 

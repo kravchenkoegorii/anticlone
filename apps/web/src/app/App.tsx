@@ -672,11 +672,26 @@ function CoursePage({ user }: { user: User }) {
                       ? 'Upload another ZIP'
                       : 'Upload ZIP'}
                   </button>
+                  {assignment.latestAnalysis !== undefined &&
+                    assignment.latestAnalysis !== null && (
+                      <Link
+                        className="primary-button compact button-link"
+                        to={`/analysis-runs/${assignment.latestAnalysis.id}`}
+                      >
+                        View analysis
+                      </Link>
+                    )}
                   <button
-                    className="primary-button compact"
+                    className={
+                      assignment.latestAnalysis === undefined || assignment.latestAnalysis === null
+                        ? 'primary-button compact'
+                        : 'secondary-button compact'
+                    }
                     onClick={() => setAnalysisAssignment(assignment)}
                   >
-                    Analyze
+                    {assignment.latestAnalysis === undefined || assignment.latestAnalysis === null
+                      ? 'Analyze'
+                      : 'Analyze again'}
                   </button>
                 </div>
               </article>
