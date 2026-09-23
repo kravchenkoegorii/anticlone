@@ -1,7 +1,7 @@
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { useQuery } from '@tanstack/react-query';
 import type * as Monaco from 'monaco-editor';
-import { type KeyboardEvent, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type ComparisonResult } from './api.js';
 
@@ -18,6 +18,11 @@ interface ComparisonSource {
 const representations = ['original', 'normalized', 'tokens', 'ast'] as const;
 type Representation = (typeof representations)[number];
 
+interface MountedEditor {
+  editor: Monaco.editor.IStandaloneCodeEditor;
+  decorations: Monaco.editor.IEditorDecorationsCollection;
+}
+
 export function ComparisonWorkspace({
   result,
   activeFragment,
@@ -32,6 +37,7 @@ export function ComparisonWorkspace({
   const [representation, setRepresentation] = useState<Representation>('original');
   const [leftPath, setLeftPath] = useState('');
   const [rightPath, setRightPath] = useState('');
+  const [editorsVersion, setEditorsVersion] = useState(0);
   const leftPathValue =
     leftPath !== ''
       ? leftPath
@@ -51,22 +57,60 @@ export function ComparisonWorkspace({
     [right?.content, representation],
   );
 
-  const mounted: {
-    left?: Monaco.editor.IStandaloneCodeEditor;
-    right?: Monaco.editor.IStandaloneCodeEditor;
-    syncing: boolean;
-  } = { syncing: false };
+  const mounted = useRef<{ left?: MountedEditor; right?: MountedEditor; syncing: boolean }>({
+    syncing: false,
+  });
+  useEffect(() => {
+    const ranges: Record<'left' | 'right', readonly [number, number] | undefined> = {
+      left:
+        representation === 'original' && activeFragment?.leftFilePath === leftPathValue
+          ? [activeFragment.leftStartLine, activeFragment.leftEndLine]
+          : undefined,
+      right:
+        representation === 'original' && activeFragment?.rightFilePath === rightPathValue
+          ? [activeFragment.rightStartLine, activeFragment.rightEndLine]
+          : undefined,
+    };
+    for (const side of ['left', 'right'] as const) {
+      const state = mounted.current[side];
+      const range = ranges[side];
+      if (state === undefined) continue;
+      state.decorations.set(
+        range === undefined
+          ? []
+          : [
+              {
+                range: {
+                  startLineNumber: range[0],
+                  startColumn: 1,
+                  endLineNumber: range[1],
+                  endColumn: 1,
+                },
+                options: {
+                  isWholeLine: true,
+                  className: 'similarity-match-line',
+                  linesDecorationsClassName: 'similarity-match-gutter',
+                },
+              },
+            ],
+      );
+      if (range !== undefined) state.editor.revealLinesInCenter(range[0], range[1]);
+    }
+  }, [activeFragment, editorsVersion, leftPathValue, representation, rightPathValue]);
   const connect =
     (side: 'left' | 'right'): OnMount =>
     (editor) => {
-      mounted[side] = editor;
+      // The callback runs after Monaco mounts; this ref is intentionally transient editor state.
+      // eslint-disable-next-line react-hooks/refs
+      mounted.current[side] = { editor, decorations: editor.createDecorationsCollection() };
+      setEditorsVersion((version) => version + 1);
       editor.onDidScrollChange((event) => {
-        if (mounted.syncing || !event.scrollTopChanged) return;
-        const peer = side === 'left' ? mounted.right : mounted.left;
+        if (mounted.current.syncing || !event.scrollTopChanged) return;
+        const peer = side === 'left' ? mounted.current.right : mounted.current.left;
         if (peer === undefined) return;
-        mounted.syncing = true;
-        peer.setScrollTop(editor.getScrollTop());
-        mounted.syncing = false;
+        mounted.current.syncing = true;
+        peer.editor.setScrollTop(editor.getScrollTop());
+        mounted.current.syncing = false;
       });
     };
 
@@ -118,8 +162,9 @@ export function ComparisonWorkspace({
         />
       </div>
       <p className="comparison-hint">
-        Panels scroll together. Select an evidence fragment above to inspect its file and line
-        coordinates.
+        {activeFragment === undefined
+          ? 'Panels scroll together. Select an evidence fragment above to inspect it.'
+          : `Highlighted lines are evidence from ${activeFragment.algorithm.replaceAll('_', ' ')}. Switch to Original for exact source-line highlighting.`}
       </p>
     </section>
   );

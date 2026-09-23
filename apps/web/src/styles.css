@@ -974,6 +974,14 @@ textarea:focus {
   color: var(--muted);
   font-size: 11px;
 }
+
+.monaco-editor .similarity-match-line {
+  background: rgb(247 199 68 / 26%);
+}
+
+.monaco-editor .similarity-match-gutter {
+  border-left: 3px solid #bd7f00;
+}
 .modal {
   width: min(500px, 100%);
   max-height: calc(100vh - 48px);
