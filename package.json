@@ -17,6 +17,7 @@
     "test:go": "cd apps/analyzer-go && GOCACHE=/tmp/antiplagitarism-go-build go test ./...",
     "contracts:generate": "GOWORK=off buf generate",
     "contracts:lint": "buf format -d --exit-code && buf lint",
+    "contracts:check": "pnpm contracts:generate && git diff --exit-code -- apps/analyzer-go/gen packages/contracts/src/generated",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @antiplagiarism/database generate",

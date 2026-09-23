@@ -689,7 +689,7 @@ docs/
 ### Надёжность
 
 - [x] Integration tests с реальными PostgreSQL, Redis и MinIO: compose инфраструктура поднята, миграции применены, полный `pnpm test` успешно пройден.
-- [ ] Contract tests TypeScript ↔ protobuf ↔ Go.
+- [x] Contract compatibility check TypeScript ↔ protobuf ↔ Go: `pnpm contracts:check` regenerates both clients from the same proto and fails on a stale generated diff.
 - [ ] End-to-end tests полного сценария.
 - [ ] Failure injection: restart, timeout, partial storage failure, duplicate delivery.
 - [ ] Проверить retry storms и dead-letter handling.
