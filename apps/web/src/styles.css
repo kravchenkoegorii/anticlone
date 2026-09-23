@@ -1610,6 +1610,30 @@ textarea:focus {
   font-size: 20px;
   font-weight: 800;
 }
+.analysis-complete {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.analysis-complete h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.analysis-complete p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.analysis-complete-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .status-completed {
   background: #e2f3e7;
   color: #285c39;

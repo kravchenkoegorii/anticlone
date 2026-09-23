@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import { api, type AnalysisRun, type Assignment } from './api.js';
-import { ResultsWorkspace } from './ResultsWorkspace.js';
 
 const terminal = new Set(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED']);
 
@@ -253,16 +253,24 @@ export function AnalysisDialog({
             </ol>
 
             {run.status === 'COMPLETED' && (
-              <div className="analysis-results">
-                <div className="results-heading">
-                  <h3>Pair results</h3>
+              <div className="analysis-complete">
+                <div>
+                  <h3>Analysis complete</h3>
+                  <p>Open the full workspace to review pairs, highlighted code, and the matrix.</p>
+                </div>
+                <div className="analysis-complete-actions">
+                  <Link
+                    className="primary-button compact button-link"
+                    to={`/analysis-runs/${run.id}?fromCourse=${encodeURIComponent(assignment.courseId)}`}
+                  >
+                    View full results
+                  </Link>
                   <div className="report-links" aria-label="Export report">
                     <a href={`/v1/analysis-runs/${run.id}/export/csv`}>CSV</a>
                     <a href={`/v1/analysis-runs/${run.id}/export/html`}>HTML</a>
                     <a href={`/v1/analysis-runs/${run.id}/export/pdf`}>PDF</a>
                   </div>
                 </div>
-                <ResultsWorkspace results={run.results} />
               </div>
             )}
 
