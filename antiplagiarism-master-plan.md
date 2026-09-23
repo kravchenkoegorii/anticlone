@@ -684,11 +684,11 @@ docs/
 - [ ] Защитить логи и ошибки от утечки кода, tokens и internal paths.
 - [ ] Проверить dependencies и container images.
 - [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
-- [x] Добавить безопасное удаление assignment/run и связанные lifecycle rules: terminal run и assignment очищают связанные raw ZIP, source bundles, artifacts и reports после database cascade; активный run требуется сначала отменить.
+- [~] Добавить безопасное удаление assignment/run и связанные lifecycle rules: assignment очищает raw ZIP, source bundles, artifacts и reports после database cascade; lifecycle terminal run ожидает отдельного подтверждения.
 
 ### Надёжность
 
-- [ ] Integration tests с реальными PostgreSQL, Redis и MinIO.
+- [x] Integration tests с реальными PostgreSQL, Redis и MinIO: compose инфраструктура поднята, миграции применены, полный `pnpm test` успешно пройден.
 - [ ] Contract tests TypeScript ↔ protobuf ↔ Go.
 - [ ] End-to-end tests полного сценария.
 - [ ] Failure injection: restart, timeout, partial storage failure, duplicate delivery.
