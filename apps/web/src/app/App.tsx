@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 
 import {
   api,
@@ -37,6 +37,11 @@ function runStatusLabel(status: AnalysisRun['status']): string {
     .split('_')
     .map((word) => word[0]?.toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+function analysisRunPath(runId: string, courseId?: string): string {
+  if (courseId === undefined) return `/analysis-runs/${runId}`;
+  return `/analysis-runs/${runId}?fromCourse=${encodeURIComponent(courseId)}`;
 }
 
 function errorMessage(error: unknown): string {
@@ -271,6 +276,10 @@ function OverviewPage({ user }: { user: User }) {
 
 function RunPage({ user }: { user: User }) {
   const { runId = '' } = useParams();
+  const location = useLocation();
+  const sourceCourseId = new URLSearchParams(location.search).get('fromCourse');
+  const backTo = sourceCourseId === null ? '/overview' : `/courses/${sourceCourseId}`;
+  const backLabel = sourceCourseId === null ? '← Overview' : '← Course assignments';
   const run = useQuery({
     queryKey: ['analysis-run', runId],
     queryFn: () => api<AnalysisRun>(`/analysis-runs/${runId}`),
@@ -322,8 +331,8 @@ function RunPage({ user }: { user: User }) {
   }
   return (
     <Shell user={user}>
-      <Link className="back-link" to="/overview">
-        ← Overview
+      <Link className="back-link" to={backTo}>
+        {backLabel}
       </Link>
       <div className="page-heading">
         <div>
@@ -690,7 +699,7 @@ function CoursePage({ user }: { user: User }) {
                     assignment.latestAnalysis !== null && (
                       <Link
                         className="primary-button compact button-link"
-                        to={`/analysis-runs/${assignment.latestAnalysis.id}`}
+                        to={analysisRunPath(assignment.latestAnalysis.id, assignment.courseId)}
                       >
                         View analysis
                       </Link>
@@ -720,7 +729,7 @@ function CoursePage({ user }: { user: User }) {
                           <Link
                             className="assignment-history-run"
                             key={run.id}
-                            to={`/analysis-runs/${run.id}`}
+                            to={analysisRunPath(run.id, assignment.courseId)}
                           >
                             <span>
                               <strong>{runDateFormatter.format(new Date(run.createdAt))}</strong>
