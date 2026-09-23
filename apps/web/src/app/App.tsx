@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SyntheticEvent, useState } from 'react';
+import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 
 import {
@@ -260,7 +260,38 @@ function RunPage({ user }: { user: User }) {
     queryKey: ['analysis-run', runId],
     queryFn: () => api<AnalysisRun>(`/analysis-runs/${runId}`),
     retry: false,
+    refetchInterval: (query) =>
+      query.state.data !== undefined &&
+      !['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED'].includes(query.state.data.status)
+        ? 2_000
+        : false,
   });
+  const { data: runData, refetch } = run;
+  const [connection, setConnection] = useState<'connecting' | 'live' | 'reconnecting'>(
+    'connecting',
+  );
+  useEffect(() => {
+    if (
+      runData === undefined ||
+      ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED'].includes(runData.status)
+    ) {
+      return undefined;
+    }
+    const source = new EventSource(`/v1/analysis-runs/${runId}/events`, { withCredentials: true });
+    const refresh = () => void refetch();
+    source.onopen = () => setConnection('live');
+    source.onerror = () => setConnection('reconnecting');
+    for (const event of [
+      'run.status',
+      'progress',
+      'result.available',
+      'run.completed',
+      'run.failed',
+    ]) {
+      source.addEventListener(event, refresh);
+    }
+    return () => source.close();
+  }, [refetch, runData, runId]);
   if (run.isPending)
     return (
       <Shell user={user}>
@@ -284,6 +315,17 @@ function RunPage({ user }: { user: User }) {
           <p className="kicker">Analysis run</p>
           <h1>Run results</h1>
           <p>Run {run.data.id}</p>
+          {!['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED'].includes(
+            run.data.status,
+          ) && (
+            <p className="live-connection" aria-live="polite">
+              {connection === 'live'
+                ? 'Live updates connected'
+                : connection === 'reconnecting'
+                  ? 'Reconnecting to live updates…'
+                  : 'Connecting to live updates…'}
+            </p>
+          )}
         </div>
         <span className={`status-pill status-${run.data.status.toLowerCase()}`}>
           {run.data.status.replaceAll('_', ' ')} · {run.data.progress}%

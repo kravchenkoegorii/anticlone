@@ -1294,6 +1294,13 @@ textarea:focus {
   color: var(--muted);
   font-size: 12px;
 }
+
+.live-connection {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 0.4rem;
+}
 .analysis-results {
   display: grid;
   gap: 10px;

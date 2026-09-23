@@ -632,10 +632,10 @@ docs/
 
 - [x] Зафиксировать английский как единственный UI locale MVP; не смешивать английские labels с украинскими или русскими системными сообщениями.
 - [x] Overview: активные runs, ошибки, последние задания.
-- [ ] Courses и Assignments.
-- [ ] Assignment workspace: submissions, upload, runs, results, configuration.
-- [ ] Upload center и ingest preview.
-- [ ] Analysis run: stage timeline, jobs table и live events.
+- [x] Courses и Assignments.
+- [x] Assignment workspace: submissions, upload, runs, results, configuration.
+- [x] Upload center и ingest preview.
+- [x] Analysis run: jobs table, progress и live events с явным reconnect state.
 - [x] Results Pairs.
 - [x] Results Matrix heatmap.
 - [x] Comparison workspace с двумя Monaco panels.
@@ -651,10 +651,10 @@ docs/
 ### UX и производительность
 
 - [x] Виртуализировать большие таблицы и списки: pair results используют TanStack Virtual и измеряют раскрытые строки.
-- [ ] Не пересортировывать активную jobs table неожиданно.
-- [ ] Не кодировать состояние только цветом.
+- [x] Не пересортировывать активную jobs table неожиданно: порядок jobs сохраняется таким, каким его возвращает backend.
+- [x] Не кодировать состояние только цветом: статусы всегда имеют текстовые labels.
 - [x] Добавить keyboard navigation и focus management: нативный focus-visible и ArrowLeft/ArrowRight navigation для tablists.
-- [ ] Реализовать empty/loading/error/reconnecting/partial states.
+- [x] Реализовать empty/loading/error/reconnecting/partial states.
 - [x] Проверить светлую и тёмную темы: theme toggle сохраняет выбор в localStorage, учитывает системную тему при первом запуске и применяет контрастные tokens.
 - [x] Сделать desktop-first layout с приемлемой tablet adaptation.
 

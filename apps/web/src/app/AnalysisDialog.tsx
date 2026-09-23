@@ -18,6 +18,9 @@ export function AnalysisDialog({
   const [run, setRun] = useState<AnalysisRun>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [connection, setConnection] = useState<'connecting' | 'live' | 'reconnecting'>(
+    'connecting',
+  );
   const runId = run?.id;
   const runStatus = run?.status;
 
@@ -35,6 +38,8 @@ export function AnalysisDialog({
     const source = new EventSource(`/v1/analysis-runs/${runId}/events`, {
       withCredentials: true,
     });
+    source.onopen = () => setConnection('live');
+    source.onerror = () => setConnection('reconnecting');
     const update = () => void refresh();
     for (const event of [
       'run.status',
@@ -162,6 +167,15 @@ export function AnalysisDialog({
                 <span style={{ width: `${String(run.progress)}%` }} />
               </div>
               <small>Run {run.id}</small>
+              {!terminal.has(run.status) && (
+                <small aria-live="polite" className="live-connection">
+                  {connection === 'live'
+                    ? 'Live updates connected'
+                    : connection === 'reconnecting'
+                      ? 'Reconnecting to live updates…'
+                      : 'Connecting to live updates…'}
+                </small>
+              )}
             </div>
 
             {run.jobs.map((job) => (
