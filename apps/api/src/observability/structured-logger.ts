@@ -31,9 +31,35 @@ function headerValue(request: HttpRequest, name: string): string | undefined {
   return value === undefined || value.length === 0 || value.length > 128 ? undefined : value;
 }
 
+const sensitiveFields = new Set([
+  'authorization',
+  'body',
+  'code',
+  'content',
+  'cookie',
+  'password',
+  'source',
+  'stack',
+  'token',
+]);
+
 function serialize(value: unknown): unknown {
   if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
+    return { name: value.name, message: value.message.slice(0, 240) };
+  }
+  if (Array.isArray(value)) {
+    return value.map(serialize);
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+        key,
+        sensitiveFields.has(key.toLowerCase()) ? '[redacted]' : serialize(entry),
+      ]),
+    );
+  }
+  if (typeof value === 'string' && value.length > 1_000) {
+    return `[redacted long string: ${String(value.length)} chars]`;
   }
   return value;
 }
@@ -107,7 +133,7 @@ export function requestLoggingMiddleware(logger: StructuredLogger) {
       response.once('finish', () => {
         logger.log('request.completed', {
           method: request.method,
-          path: request.originalUrl ?? request.url,
+          path: (request.originalUrl ?? request.url).split('?')[0],
           statusCode: response.statusCode,
           durationMs: Math.round(performance.now() - startedAt),
         });
