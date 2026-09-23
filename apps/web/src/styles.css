@@ -98,6 +98,26 @@
   background: var(--surface);
 }
 
+:root[data-theme='dark'] .job-indicator.pending {
+  background: #293a30;
+  color: #a8b6ae;
+}
+
+:root[data-theme='dark'] .job-indicator.running {
+  background: var(--risk-review-surface);
+  color: var(--risk-review);
+}
+
+:root[data-theme='dark'] .job-indicator.completed {
+  background: var(--risk-low-surface);
+  color: var(--risk-low);
+}
+
+:root[data-theme='dark'] .job-indicator.failed {
+  background: var(--risk-high-surface);
+  color: var(--risk-high);
+}
+
 :root[data-theme='dark'] .upload-drop,
 :root[data-theme='dark'] .preview-tree summary,
 :root[data-theme='dark'] .code-panel label {
@@ -1365,21 +1385,103 @@ textarea:focus {
   display: grid;
   gap: 18px;
 }
+.analysis-intro {
+  margin: -2px 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .analysis-status,
-.analysis-job,
 .analysis-results article {
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #fafbf8;
 }
-.analysis-status > div:first-child,
-.analysis-job > div,
+.analysis-status-header,
 .analysis-results article > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.analysis-status-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.analysis-job-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.analysis-job {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.job-indicator {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e7ece8;
+  color: #84908a;
+  font-size: 13px;
+  font-weight: 800;
+}
+.job-indicator.running {
+  background: #fff5d7;
+  color: #8a6917;
+}
+.job-indicator.completed {
+  background: #e2f3e7;
+  color: #285c39;
+}
+.job-indicator.failed {
+  background: #f8e8e6;
+  color: var(--danger);
+}
+.analysis-job-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.analysis-job-copy strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analysis-job-copy small,
+.analysis-job-progress .job-state {
+  color: var(--muted);
+  font-size: 11px;
+}
+.analysis-job-progress {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-job-progress > strong {
+  font-size: 13px;
+}
+.analysis-job-progress .job-state.completed {
+  color: var(--risk-low);
+}
+.analysis-job-progress .job-state.failed {
+  color: var(--danger);
 }
 
 .algorithm-scores {
@@ -1510,6 +1612,16 @@ textarea:focus {
   .page-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .analysis-status-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .analysis-job {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px;
   }
   .course-grid {
     grid-template-columns: 1fr;

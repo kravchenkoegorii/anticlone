@@ -226,14 +226,21 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         where: { id: jobId, status: JobStatus.RUNNING },
         data: { progress },
       });
+      const jobs = await transaction.algorithmJob.findMany({
+        where: { analysisRunId: runId },
+        select: { progress: true },
+      });
+      const overallProgress = Math.round(
+        jobs.reduce((total, job) => total + job.progress, 0) / Math.max(jobs.length, 1),
+      );
       await transaction.analysisRun.updateMany({
         where: { id: runId, status: AnalysisStatus.RUNNING },
-        data: { progress },
+        data: { progress: overallProgress },
       });
       await this.appendEvent(transaction, runId, 'progress', {
         jobId,
         stage: AnalysisStage[event.stage],
-        progress,
+        progress: overallProgress,
         message: event.message,
         ...(event.errorCode === '' ? {} : { errorCode: event.errorCode }),
       });

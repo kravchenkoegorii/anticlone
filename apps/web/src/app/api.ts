@@ -65,6 +65,7 @@ export interface AnalysisJob {
   attempt: number;
   workerId: string | null;
   durationMs: number | null;
+  startedAt: string | null;
   errorCode: string | null;
 }
 

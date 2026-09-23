@@ -5,6 +5,22 @@ import { ResultsWorkspace } from './ResultsWorkspace.js';
 
 const terminal = new Set(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED']);
 
+function algorithmName(algorithm: string): string {
+  return algorithm
+    .toLowerCase()
+    .split('_')
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function elapsedTime(startedAt: string | null, now: number): string | undefined {
+  if (startedAt === null) return undefined;
+  const seconds = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1_000));
+  return seconds < 60
+    ? `${String(seconds)}s elapsed`
+    : `${String(Math.floor(seconds / 60))}m ${String(seconds % 60)}s elapsed`;
+}
+
 export function AnalysisDialog({
   assignment,
   onClose,
@@ -21,6 +37,7 @@ export function AnalysisDialog({
   const [connection, setConnection] = useState<'connecting' | 'live' | 'reconnecting'>(
     'connecting',
   );
+  const [now, setNow] = useState(() => Date.now());
   const runId = run?.id;
   const runStatus = run?.status;
 
@@ -57,6 +74,12 @@ export function AnalysisDialog({
       source.close();
     };
   }, [runId, runStatus]);
+
+  useEffect(() => {
+    if (runStatus === undefined || terminal.has(runStatus)) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [runStatus]);
 
   async function start() {
     setBusy(true);
@@ -96,7 +119,7 @@ export function AnalysisDialog({
       >
         <div className="modal-header">
           <div>
-            <p className="kicker">Eight explainable methods</p>
+            <p className="kicker">All 8 methods run automatically</p>
             <h2>Analyze {assignment.name}</h2>
           </div>
           <button className="close-button" aria-label="Close" onClick={onClose}>
@@ -106,8 +129,12 @@ export function AnalysisDialog({
 
         {run === undefined ? (
           <div className="analysis-start">
+            <p className="analysis-intro">
+              Starting a run creates 8 independent algorithm jobs. The settings below are shared by
+              every job; you can follow each algorithm’s progress separately after launch.
+            </p>
             <label className="field">
-              <span>Code representation</span>
+              <span>Shared code representation</span>
               <select
                 value={representation}
                 onChange={(event) => setRepresentation(event.target.value)}
@@ -122,7 +149,7 @@ export function AnalysisDialog({
               <small>The assignment language applies to every submission in this run.</small>
             </label>
             <label className="field">
-              <span>Candidate search</span>
+              <span>Shared candidate search</span>
               <select
                 value={candidateStrategy}
                 onChange={(event) => setCandidateStrategy(event.target.value)}
@@ -134,7 +161,7 @@ export function AnalysisDialog({
               <small>All pairs is exact; fingerprints reduce comparisons on larger groups.</small>
             </label>
             <label className="field">
-              <span>Comparison scope</span>
+              <span>Shared comparison scope</span>
               <select value={scope} onChange={(event) => setScope(event.target.value)}>
                 <option value="project">Whole project</option>
                 <option value="file">Matching file paths</option>
@@ -154,11 +181,11 @@ export function AnalysisDialog({
         ) : (
           <div className="analysis-run">
             <div className="analysis-status">
-              <div>
+              <div className="analysis-status-header">
                 <span className={`status-pill status-${run.status.toLowerCase()}`}>
                   {run.status.replace('_', ' ')}
                 </span>
-                <strong>{run.progress}%</strong>
+                <strong>{run.progress}% overall</strong>
               </div>
               <div
                 className="progress-track"
@@ -166,30 +193,64 @@ export function AnalysisDialog({
               >
                 <span style={{ width: `${String(run.progress)}%` }} />
               </div>
-              <small>Run {run.id}</small>
-              {!terminal.has(run.status) && (
-                <small aria-live="polite" className="live-connection">
-                  {connection === 'live'
-                    ? 'Live updates connected'
-                    : connection === 'reconnecting'
-                      ? 'Reconnecting to live updates…'
-                      : 'Connecting to live updates…'}
-                </small>
-              )}
+              <div className="analysis-status-meta">
+                <small>{run.jobs.length} algorithm jobs</small>
+                {!terminal.has(run.status) && (
+                  <small aria-live="polite" className="live-connection">
+                    {connection === 'live'
+                      ? 'Live updates connected'
+                      : connection === 'reconnecting'
+                        ? 'Reconnecting to live updates…'
+                        : 'Connecting to live updates…'}
+                  </small>
+                )}
+              </div>
             </div>
 
-            {run.jobs.map((job) => (
-              <div className="analysis-job" key={job.id}>
-                <div>
-                  <strong>{job.algorithm.replaceAll('_', ' ')}</strong>
-                  <span>{job.status}</span>
-                </div>
-                <small>
-                  Attempt {job.attempt}
-                  {job.durationMs === null ? '' : ` · ${String(job.durationMs)} ms`}
-                </small>
-              </div>
-            ))}
+            <ol className="analysis-job-list" aria-label="Algorithm job progress">
+              {run.jobs.map((job) => {
+                const completed = job.status === 'SUCCEEDED';
+                const failed = job.status === 'FAILED' || job.status === 'CANCELED';
+                const running = job.status === 'RUNNING';
+                const progress = completed ? 100 : job.progress;
+                const timing =
+                  job.durationMs === null
+                    ? running
+                      ? elapsedTime(job.startedAt, now)
+                      : job.status === 'QUEUED'
+                        ? 'Waiting in queue'
+                        : job.status.replaceAll('_', ' ').toLowerCase()
+                    : `${String(job.durationMs)} ms`;
+                return (
+                  <li className="analysis-job" key={job.id}>
+                    <span
+                      aria-hidden="true"
+                      className={`job-indicator ${completed ? 'completed' : failed ? 'failed' : running ? 'running' : 'pending'}`}
+                    >
+                      {completed ? '✓' : failed ? '!' : running ? '•' : '✓'}
+                    </span>
+                    <div className="analysis-job-copy">
+                      <strong>{algorithmName(job.algorithm)}</strong>
+                      <small>{timing}</small>
+                    </div>
+                    <div className="analysis-job-progress">
+                      <strong>{progress}%</strong>
+                      <span
+                        className={`job-state ${completed ? 'completed' : failed ? 'failed' : ''}`}
+                      >
+                        {completed
+                          ? 'Done'
+                          : failed
+                            ? job.status.toLowerCase()
+                            : running
+                              ? 'Running'
+                              : 'Queued'}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
 
             {run.status === 'COMPLETED' && (
               <div className="analysis-results">
