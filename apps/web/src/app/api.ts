@@ -24,6 +24,18 @@ export interface Assignment {
   rawRetentionDays: number;
   createdAt: string;
   updatedAt: string;
+  submissionCount?: number;
+  ingestionStatus?:
+    | 'PENDING'
+    | 'SCANNING'
+    | 'EXTRACTING'
+    | 'INDEXING'
+    | 'READY_FOR_REVIEW'
+    | 'CONFIRMED'
+    | 'READY_FOR_ANALYSIS'
+    | 'COMPLETED'
+    | 'FAILED'
+    | null;
 }
 
 export interface AnalysisRun {

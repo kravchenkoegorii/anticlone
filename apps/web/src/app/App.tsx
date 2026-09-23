@@ -607,6 +607,10 @@ function CoursePage({ user }: { user: User }) {
         <UploadDialog
           assignment={uploadAssignment}
           onClose={() => setUploadAssignment(undefined)}
+          onReadyForAnalysis={() => {
+            void client.invalidateQueries({ queryKey: ['course', courseId] });
+            void client.invalidateQueries({ queryKey: ['courses'] });
+          }}
         />
       )}
       {analysisAssignment !== undefined && (
@@ -643,10 +647,26 @@ function CoursePage({ user }: { user: User }) {
                 </div>
                 <div>
                   <h3>{assignment.name}</h3>
-                  <p>Raw files retained for {assignment.rawRetentionDays} days</p>
+                  <p>
+                    {assignment.submissionCount === undefined || assignment.submissionCount === 0
+                      ? `Raw files retained for ${assignment.rawRetentionDays} days`
+                      : `${assignment.submissionCount} submissions ready for analysis`}
+                  </p>
                 </div>
                 <div className="assignment-action">
-                  <span className="status-pill">Ready for upload</span>
+                  <span
+                    className={`status-pill assignment-status ${assignment.ingestionStatus === 'READY_FOR_ANALYSIS' ? 'status-completed' : ''}`}
+                  >
+                    {assignment.ingestionStatus === 'READY_FOR_ANALYSIS'
+                      ? 'Ready for analysis'
+                      : assignment.ingestionStatus === 'READY_FOR_REVIEW'
+                        ? 'Review archive'
+                        : assignment.ingestionStatus === 'SCANNING'
+                          ? 'Scanning archive'
+                          : assignment.ingestionStatus === 'FAILED'
+                            ? 'Archive needs attention'
+                            : 'Ready for upload'}
+                  </span>
                   <button onClick={() => setUploadAssignment(assignment)}>Upload ZIP</button>
                   <button
                     className="primary-button compact"

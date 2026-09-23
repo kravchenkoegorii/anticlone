@@ -139,9 +139,11 @@ function savedUpload(assignmentId: string): SavedUpload | undefined {
 export function UploadDialog({
   assignment,
   onClose,
+  onReadyForAnalysis,
 }: {
   assignment: Assignment;
   onClose: () => void;
+  onReadyForAnalysis?: () => void;
 }) {
   const [file, setFile] = useState<File>();
   const [session, setSession] = useState<UploadSession>();
@@ -409,6 +411,7 @@ export function UploadDialog({
       setManifest(result);
       setPreviewFiles(result.preview.files);
       setPhase('ready');
+      onReadyForAnalysis?.();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Archive confirmation failed.');
       setPhase('review');

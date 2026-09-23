@@ -46,10 +46,30 @@ export class CourseService {
 
   async getCourse(userId: string, courseId: string) {
     await this.requireMember(userId, courseId);
-    return this.prisma.client.course.findUniqueOrThrow({
+    const course = await this.prisma.client.course.findUniqueOrThrow({
       where: { id: courseId },
-      include: { assignments: { orderBy: { createdAt: 'desc' } } },
+      include: {
+        assignments: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            _count: { select: { submissions: true } },
+            ingestionManifests: {
+              orderBy: { updatedAt: 'desc' },
+              take: 1,
+              select: { status: true },
+            },
+          },
+        },
+      },
     });
+    return {
+      ...course,
+      assignments: course.assignments.map(({ _count, ingestionManifests, ...assignment }) => ({
+        ...assignment,
+        submissionCount: _count.submissions,
+        ingestionStatus: ingestionManifests[0]?.status ?? null,
+      })),
+    };
   }
 
   async updateCourse(userId: string, courseId: string, dto: UpdateCourseDto, requestId?: string) {
