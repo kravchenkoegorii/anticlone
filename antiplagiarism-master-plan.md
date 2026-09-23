@@ -859,7 +859,7 @@ docs/
 - [ ] Расширить CSV export финальными experiment/group fields без нарушения обратной совместимости.
 - [ ] Дополнить self-contained HTML report исследовательской сводкой и группами.
 - [ ] Финализировать PDF layout для демонстрации и будущей защиты.
-- [ ] Добавить report provenance: run ID, configuration, versions и timestamp.
+- [x] Добавить report provenance: run ID, configuration, algorithm versions и timestamp присутствуют в CSV, HTML и PDF.
 - [ ] Создать демонстрационный dataset и seed script.
 - [ ] Проверить сценарий от чистого запуска до готового отчёта.
 

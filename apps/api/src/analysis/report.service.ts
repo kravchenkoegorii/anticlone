@@ -25,7 +25,10 @@ export interface ReportData {
   runId: string;
   assignment: string;
   status: string;
+  runCreatedAt: string;
+  generatedAt: string;
   configuration: Record<string, unknown>;
+  algorithmVersions: Record<string, string>;
   pairs: ReportPair[];
 }
 
@@ -53,6 +56,7 @@ export class ReportService {
       where: { id: runId, assignment: { course: { members: { some: { userId } } } } },
       include: {
         assignment: { select: { name: true } },
+        algorithmConfigurations: { select: { algorithm: true, algorithmVersion: true } },
         results: {
           orderBy: { overallScore: 'desc' },
           include: {
@@ -76,7 +80,12 @@ export class ReportService {
       runId: run.id,
       assignment: run.assignment.name,
       status: run.status,
+      runCreatedAt: run.createdAt.toISOString(),
+      generatedAt: new Date().toISOString(),
       configuration: run.configuration as Record<string, unknown>,
+      algorithmVersions: Object.fromEntries(
+        run.algorithmConfigurations.map((item) => [item.algorithm, item.algorithmVersion]),
+      ),
       pairs: run.results.map((item) => ({
         left: item.leftSubmission.studentName,
         right: item.rightSubmission.studentName,
@@ -108,6 +117,10 @@ export function renderCsvReport(data: ReportData): string {
       'reviewLabel',
       'reviewComment',
       'evidenceCount',
+      'runId',
+      'runCreatedAt',
+      'reportGeneratedAt',
+      'algorithmVersions',
     ],
     ...data.pairs.map((pair) => [
       pair.left,
@@ -118,6 +131,10 @@ export function renderCsvReport(data: ReportData): string {
       pair.reviewLabel ?? '',
       pair.reviewComment ?? '',
       String(pair.fragments.length),
+      data.runId,
+      data.runCreatedAt,
+      data.generatedAt,
+      JSON.stringify(data.algorithmVersions),
     ]),
   ];
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
@@ -130,7 +147,14 @@ export function renderHtmlReport(data: ReportData): string {
         `<tr><td>${escape(pair.left)}</td><td>${escape(pair.right)}</td><td>${percent(pair.score)}</td><td>${risk(pair.score)}</td><td>${escape(pair.reviewLabel ?? 'Not reviewed')}</td><td>${String(pair.fragments.length)}</td></tr>`,
     )
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Similarity report</title><style>body{font:15px system-ui,sans-serif;color:#16201c;margin:40px;line-height:1.45}h1{margin-bottom:4px}p{color:#66706a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:10px;border-bottom:1px solid #d9ddd7;text-align:left}th{color:#31594c}code{font-size:12px}</style></head><body><h1>Similarity report</h1><p>Assignment: <strong>${escape(data.assignment)}</strong><br>Run: <code>${escape(data.runId)}</code><br>Status: ${escape(data.status)}<br>Pairs: ${String(data.pairs.length)}</p><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows}</tbody></table><h2>Provenance</h2><pre>${escape(JSON.stringify(data.configuration, null, 2))}</pre></body></html>`;
+  const provenance = {
+    runId: data.runId,
+    runCreatedAt: data.runCreatedAt,
+    reportGeneratedAt: data.generatedAt,
+    configuration: data.configuration,
+    algorithmVersions: data.algorithmVersions,
+  };
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Similarity report</title><style>body{font:15px system-ui,sans-serif;color:#16201c;margin:40px;line-height:1.45}h1{margin-bottom:4px}p{color:#66706a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:10px;border-bottom:1px solid #d9ddd7;text-align:left}th{color:#31594c}code{font-size:12px}</style></head><body><h1>Similarity report</h1><p>Assignment: <strong>${escape(data.assignment)}</strong><br>Run: <code>${escape(data.runId)}</code><br>Status: ${escape(data.status)}<br>Pairs: ${String(data.pairs.length)}</p><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows}</tbody></table><h2>Provenance</h2><pre>${escape(JSON.stringify(provenance, null, 2))}</pre></body></html>`;
 }
 
 export async function renderPdfReport(data: ReportData): Promise<Buffer> {
@@ -144,6 +168,8 @@ export async function renderPdfReport(data: ReportData): Promise<Buffer> {
   document.fontSize(22).fillColor('#173f35').text('Similarity report');
   document.moveDown(0.4).fontSize(11).fillColor('#16201c').text(`Assignment: ${data.assignment}`);
   document.text(`Run: ${data.runId}`);
+  document.text(`Run created: ${data.runCreatedAt}`);
+  document.text(`Report generated: ${data.generatedAt}`);
   document.text(`Status: ${data.status} - Pairs: ${String(data.pairs.length)}`);
   document.moveDown().fontSize(14).fillColor('#173f35').text('Highest-scoring pairs');
   document.moveDown(0.4).fontSize(10).fillColor('#16201c');
@@ -156,6 +182,8 @@ export async function renderPdfReport(data: ReportData): Promise<Buffer> {
     .moveDown()
     .fontSize(9)
     .fillColor('#66706a')
+    .text(`Algorithm versions: ${JSON.stringify(data.algorithmVersions)}`)
+    .moveDown(0.4)
     .text('Generated by Antiplagitarism. Scores are review signals, not a verdict.');
   document.end();
   return completed;
