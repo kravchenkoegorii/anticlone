@@ -778,7 +778,7 @@ docs/
 
 Все восемь основных методов к началу этапа уже работают через четыре обязательных language adapters. Исключение допускается только для доказанного parser-specific ограничения и должно быть явно отражено в эксперименте.
 
-- [ ] X1 Levenshtein как дополнительный baseline на ограниченных candidate fragments.
+- [x] X1 Levenshtein как дополнительный baseline: поддержан protobuf/analyzer/orchestrator, ограничен `levenshteinMaxRunes` и исключён из Hybrid Score восьми core methods.
 - [x] H1 Hybrid Score с объяснением вклада восьми основных методов: versioned weighted mean использует только восемь core scores, а raw per-algorithm breakdown остаётся видимым.
 
 ### Candidate generation
