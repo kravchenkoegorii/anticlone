@@ -45,6 +45,7 @@ describe('report renderers', () => {
     expect(renderCsvReport(fixture)).toContain('reportGeneratedAt');
     expect(renderCsvReport(fixture)).toContain('winnowing-1.1.0');
     expect(renderHtmlReport(fixture)).toContain('<!doctype html>');
+    expect(renderHtmlReport(fixture)).toContain('Risk distribution');
     expect(renderHtmlReport(fixture)).toContain('&quot;representation&quot;: &quot;tokens&quot;');
     expect(renderHtmlReport(fixture)).toContain('2026-09-23T10:01:00.000Z');
   });

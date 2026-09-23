@@ -143,7 +143,8 @@ export function renderCsvReport(data: ReportData): string {
 }
 
 export function renderHtmlReport(data: ReportData): string {
-  const highRiskCount = data.pairs.filter((pair) => pair.score >= 0.8).length;
+  const distribution = riskDistribution(data.pairs);
+  const highRiskCount = distribution.high;
   const reviewedCount = data.pairs.filter((pair) => pair.reviewLabel !== null).length;
   const rows = data.pairs
     .map(
@@ -159,8 +160,8 @@ export function renderHtmlReport(data: ReportData): string {
     algorithmVersions: data.algorithmVersions,
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antiplagitarism — ${escape(data.assignment)}</title><style>
-    :root{color:#14251e;background:#f4f6f1;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;line-height:1.45}.report{max-width:1120px;margin:0 auto;padding:34px 28px 72px}.brand{display:flex;align-items:center;gap:10px;color:#173f35;font-weight:800;letter-spacing:-.02em}.brand-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px 3px 8px 3px;background:#173f35;color:#d6ff62}.hero{position:relative;overflow:hidden;margin:30px 0 24px;padding:52px;border-radius:24px;background:#173f35;color:#fff}.hero:before,.hero:after{position:absolute;content:"";border:42px solid #d6ff62;border-radius:50%;opacity:.95}.hero:before{width:220px;height:220px;right:-112px;top:-145px}.hero:after{width:350px;height:350px;right:-195px;bottom:-260px;border-width:52px}.eyebrow{position:relative;margin:0 0 15px;color:#d6ff62;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.hero h1{position:relative;max-width:660px;margin:0;font-size:clamp(34px,5vw,62px);line-height:1;letter-spacing:-.06em}.hero p{position:relative;max-width:610px;margin:20px 0 0;color:#dce8e0;font-size:16px}.meta{position:relative;display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}.meta span{padding:7px 10px;border:1px solid rgb(255 255 255 / 24%);border-radius:999px;background:rgb(255 255 255 / 8%);font-size:12px;font-weight:700}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 36px}.stat{padding:20px;border:1px solid #d8ded8;border-radius:15px;background:#fff}.stat strong{display:block;font-size:30px;letter-spacing:-.05em}.stat span{color:#65736b;font-size:13px;font-weight:700}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 12px}.section-heading h2{margin:0;font-size:24px;letter-spacing:-.04em}.section-heading p{margin:4px 0 0;color:#65736b;font-size:14px}table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d8ded8;border-radius:15px;overflow:hidden;background:#fff}th,td{padding:14px 15px;border-bottom:1px solid #e4e8e4;text-align:left;font-size:13px;vertical-align:middle}th{background:#edf2ed;color:#34574a;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.score{font-weight:800;font-variant-numeric:tabular-nums}.risk{display:inline-block;padding:5px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}.risk-low{background:#e9f4ec;color:#28613e}.risk-review{background:#fff2cf;color:#806113}.risk-high{background:#fde8e5;color:#96352d}.provenance{margin-top:32px;padding:20px;border-radius:15px;background:#e9efea;color:#405149}.provenance h2{margin:0 0 8px;font-size:16px}.provenance p{margin:0 0 12px;font-size:13px}.provenance pre{overflow:auto;margin:0;padding:14px;border-radius:9px;background:#173f35;color:#dce8e0;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.footer{margin-top:30px;color:#65736b;font-size:12px}@media print{.report{max-width:none;padding:18mm 14mm}.hero{break-inside:avoid}.stat,table,.provenance{break-inside:avoid}thead{display:table-header-group}}@media(max-width:700px){.report{padding:22px 16px}.hero{padding:34px 26px}.stats{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}table{display:block;overflow-x:auto}}
-    </style></head><body><main class="report"><div class="brand"><span class="brand-mark">A</span> Antiplagitarism</div><section class="hero"><p class="eyebrow">Source-code similarity report</p><h1>${escape(data.assignment)}</h1><p>${escape(data.course)} · Prepared for academic review. Similarity scores are evidence signals, not a verdict.</p><div class="meta"><span>${escape(data.status.replaceAll('_', ' '))}</span><span>Generated ${formatReportDate(data.generatedAt)}</span></div></section><section class="stats"><article class="stat"><strong>${String(data.pairs.length)}</strong><span>Compared pairs</span></article><article class="stat"><strong>${String(highRiskCount)}</strong><span>High-similarity pairs</span></article><article class="stat"><strong>${String(reviewedCount)}</strong><span>Reviewed pairs</span></article></section><section><div class="section-heading"><div><h2>Ranked comparison results</h2><p>Ordered by the combined similarity signal.</p></div></div><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No pair results were produced for this analysis.</td></tr>'}</tbody></table></section><section class="provenance"><h2>Technical provenance</h2><p>Configuration and algorithm versions used for this report.</p><pre>${escape(JSON.stringify(provenance, null, 2))}</pre></section><footer class="footer">Generated by Antiplagitarism · Keep this report with the assignment review record.</footer></main></body></html>`;
+    :root{color:#14251e;background:#f4f6f1;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;line-height:1.45}.report{max-width:1120px;margin:0 auto;padding:34px 28px 72px}.brand{display:flex;align-items:center;gap:10px;color:#173f35;font-weight:800;letter-spacing:-.02em}.brand-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px 3px 8px 3px;background:#173f35;color:#d6ff62}.hero{position:relative;overflow:hidden;margin:30px 0 24px;padding:52px;border-radius:24px;background:#173f35;color:#fff}.hero:before,.hero:after{position:absolute;content:"";border:42px solid #d6ff62;border-radius:50%;opacity:.95}.hero:before{width:220px;height:220px;right:-112px;top:-145px}.hero:after{width:350px;height:350px;right:-195px;bottom:-260px;border-width:52px}.eyebrow{position:relative;margin:0 0 15px;color:#d6ff62;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.hero h1{position:relative;max-width:660px;margin:0;font-size:clamp(34px,5vw,62px);line-height:1;letter-spacing:-.06em}.hero p{position:relative;max-width:610px;margin:20px 0 0;color:#dce8e0;font-size:16px}.meta{position:relative;display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}.meta span{padding:7px 10px;border:1px solid rgb(255 255 255 / 24%);border-radius:999px;background:rgb(255 255 255 / 8%);font-size:12px;font-weight:700}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.stat{padding:20px;border:1px solid #d8ded8;border-radius:15px;background:#fff}.stat strong{display:block;font-size:30px;letter-spacing:-.05em}.stat span{color:#65736b;font-size:13px;font-weight:700}.distribution{display:grid;grid-template-columns:160px 1fr;align-items:center;gap:28px;margin:22px 0 36px;padding:24px;border:1px solid #d8ded8;border-radius:18px;background:#fff}.donut{display:grid;place-items:center;width:148px;height:148px;border-radius:50%;background:conic-gradient(#9e352d 0 ${distribution.highPercent}%,#8a6917 ${distribution.highPercent}% ${distribution.highPercent + distribution.reviewPercent}%,#2f7651 ${distribution.highPercent + distribution.reviewPercent}% 100%)}.donut-hole{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:#fff;color:#173f35;font-size:28px;font-weight:800;letter-spacing:-.06em}.donut-hole span{display:block;color:#65736b;font-size:11px;font-weight:700;letter-spacing:0}.distribution h2{margin:0 0 4px;font-size:20px;letter-spacing:-.04em}.distribution p{margin:0 0 14px;color:#65736b;font-size:13px}.legend{display:flex;flex-wrap:wrap;gap:10px}.legend span{display:inline-flex;align-items:center;gap:7px;padding:7px 9px;border-radius:999px;background:#f4f6f1;color:#405149;font-size:12px;font-weight:700}.legend i{width:9px;height:9px;border-radius:50%;background:currentColor}.legend .high{color:#9e352d}.legend .review{color:#8a6917}.legend .low{color:#2f7651}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 12px}.section-heading h2{margin:0;font-size:24px;letter-spacing:-.04em}.section-heading p{margin:4px 0 0;color:#65736b;font-size:14px}table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d8ded8;border-radius:15px;overflow:hidden;background:#fff}th,td{padding:14px 15px;border-bottom:1px solid #e4e8e4;text-align:left;font-size:13px;vertical-align:middle}th{background:#edf2ed;color:#34574a;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.score{font-weight:800;font-variant-numeric:tabular-nums}.risk{display:inline-block;padding:5px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}.risk-low{background:#e9f4ec;color:#28613e}.risk-review{background:#fff2cf;color:#806113}.risk-high{background:#fde8e5;color:#96352d}.provenance{margin-top:32px;padding:20px;border-radius:15px;background:#e9efea;color:#405149}.provenance h2{margin:0 0 8px;font-size:16px}.provenance p{margin:0 0 12px;font-size:13px}.provenance pre{overflow:auto;margin:0;padding:14px;border-radius:9px;background:#173f35;color:#dce8e0;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.footer{margin-top:30px;color:#65736b;font-size:12px}@media print{.report{max-width:none;padding:18mm 14mm}.hero,.distribution{break-inside:avoid}.stat,table,.provenance{break-inside:avoid}thead{display:table-header-group}}@media(max-width:700px){.report{padding:22px 16px}.hero{padding:34px 26px}.stats{grid-template-columns:1fr}.distribution{grid-template-columns:1fr;justify-items:center;text-align:center}.legend{justify-content:center}.section-heading{align-items:flex-start;flex-direction:column}table{display:block;overflow-x:auto}}
+    </style></head><body><main class="report"><div class="brand"><span class="brand-mark">A</span> Antiplagitarism</div><section class="hero"><p class="eyebrow">Source-code similarity report</p><h1>${escape(data.assignment)}</h1><p>${escape(data.course)} · Prepared for academic review. Similarity scores are evidence signals, not a verdict.</p><div class="meta"><span>${escape(data.status.replaceAll('_', ' '))}</span><span>Generated ${formatReportDate(data.generatedAt)}</span></div></section><section class="stats"><article class="stat"><strong>${String(data.pairs.length)}</strong><span>Compared pairs</span></article><article class="stat"><strong>${String(highRiskCount)}</strong><span>High-similarity pairs</span></article><article class="stat"><strong>${String(reviewedCount)}</strong><span>Reviewed pairs</span></article></section><section class="distribution"><div class="donut"><div class="donut-hole">${String(data.pairs.length)}<span>pairs</span></div></div><div><h2>Risk distribution</h2><p>Share of compared pairs by combined similarity signal.</p><div class="legend"><span class="high"><i></i>High ${String(distribution.high)} · ${String(distribution.highPercent)}%</span><span class="review"><i></i>Review ${String(distribution.review)} · ${String(distribution.reviewPercent)}%</span><span class="low"><i></i>Low ${String(distribution.low)} · ${String(distribution.lowPercent)}%</span></div></div></section><section><div class="section-heading"><div><h2>Ranked comparison results</h2><p>Ordered by the combined similarity signal.</p></div></div><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No pair results were produced for this analysis.</td></tr>'}</tbody></table></section><section class="provenance"><h2>Technical provenance</h2><p>Configuration and algorithm versions used for this report.</p><pre>${escape(JSON.stringify(provenance, null, 2))}</pre></section><footer class="footer">Generated by Antiplagitarism · Keep this report with the assignment review record.</footer></main></body></html>`;
 }
 
 export async function renderPdfReport(data: ReportData): Promise<Buffer> {
@@ -238,7 +239,8 @@ function renderPdfResults(document: PDFKit.PDFDocument, data: ReportData): void 
       .fontSize(10)
       .fillColor('#66706a')
       .text(`${data.course} · ${data.assignment} · ${String(data.pairs.length)} pairs`);
-    document.moveDown(1.1);
+    renderPdfRiskSummary(document, data);
+    document.y = 274;
   };
   startPage();
   for (const pair of data.pairs) {
@@ -259,16 +261,23 @@ function renderPdfResults(document: PDFKit.PDFDocument, data: ReportData): void 
       .font('Helvetica-Bold')
       .fontSize(11)
       .fillColor('#173f35')
-      .text(`${pair.left} vs ${pair.right}`, 69, top + 13, { width: 300, ellipsis: true });
+      .text(truncatePdfText(document, `${pair.left} vs ${pair.right}`, 300), 69, top + 13, {
+        width: 300,
+        lineBreak: false,
+      });
     document
       .font('Helvetica')
       .fontSize(9)
       .fillColor('#66706a')
       .text(
-        `${risk(pair.score)} · ${pair.reviewLabel ?? 'Not reviewed'} · ${String(pair.fragments.length)} evidence fragment${pair.fragments.length === 1 ? '' : 's'}`,
+        truncatePdfText(
+          document,
+          `${risk(pair.score)} · ${pair.reviewLabel ?? 'Not reviewed'} · ${String(pair.fragments.length)} evidence fragment${pair.fragments.length === 1 ? '' : 's'}`,
+          330,
+        ),
         69,
         top + 33,
-        { width: 345, ellipsis: true },
+        { width: 330, lineBreak: false },
       );
     document
       .save()
@@ -282,26 +291,138 @@ function renderPdfResults(document: PDFKit.PDFDocument, data: ReportData): void 
       .text(percent(pair.score), 423, top + 22, { width: 99, align: 'center' });
     document.y = top + height;
   }
+  renderPdfContext(document, data);
+}
+
+function renderPdfRiskSummary(document: PDFKit.PDFDocument, data: ReportData): void {
+  const distribution = riskDistribution(data.pairs);
+  const centerX = 108;
+  const centerY = 190;
+  let start = -Math.PI / 2;
+  for (const segment of [
+    { count: distribution.high, color: '#9e352d' },
+    { count: distribution.review, color: '#8a6917' },
+    { count: distribution.low, color: '#2f7651' },
+  ]) {
+    if (segment.count === 0) continue;
+    const end = start + (segment.count / Math.max(data.pairs.length, 1)) * Math.PI * 2;
+    document.save().lineWidth(15).strokeColor(segment.color);
+    drawPdfArc(document, centerX, centerY, 40, start, end);
+    document.stroke().restore();
+    start = end;
+  }
   document
-    .moveDown(0.9)
+    .font('Helvetica-Bold')
+    .fontSize(16)
+    .fillColor('#173f35')
+    .text(String(data.pairs.length), 78, 184, { width: 60, align: 'center' });
+  document
+    .font('Helvetica')
+    .fontSize(7)
+    .fillColor('#66706a')
+    .text('PAIRS', 78, 202, { width: 60, align: 'center' });
+  document
     .font('Helvetica-Bold')
     .fontSize(12)
     .fillColor('#173f35')
-    .text('Report context');
+    .text('Risk distribution', 178, 158);
+  const rows = [
+    {
+      label: 'High',
+      count: distribution.high,
+      percent: distribution.highPercent,
+      color: '#9e352d',
+    },
+    {
+      label: 'Review',
+      count: distribution.review,
+      percent: distribution.reviewPercent,
+      color: '#8a6917',
+    },
+    { label: 'Low', count: distribution.low, percent: distribution.lowPercent, color: '#2f7651' },
+  ];
+  rows.forEach((row, index) => {
+    const y = 181 + index * 18;
+    document
+      .save()
+      .circle(183, y + 4, 4)
+      .fill(row.color)
+      .restore();
+    document
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor('#405149')
+      .text(row.label, 194, y, { width: 80 });
+    document
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .fillColor('#173f35')
+      .text(`${String(row.count)} · ${String(row.percent)}%`, 292, y, {
+        width: 82,
+        align: 'right',
+      });
+  });
+}
+
+function renderPdfContext(document: PDFKit.PDFDocument, data: ReportData): void {
+  const height = 82;
+  if (document.y + height > 742) {
+    document.addPage();
+    decoratePdfPage(document);
+    document.y = 105;
+  }
+  const top = document.y + 15;
   document
-    .moveDown(0.35)
+    .font('Helvetica-Bold')
+    .fontSize(12)
+    .fillColor('#173f35')
+    .text('Report context', 54, top, {
+      width: 470,
+    });
+  document
     .font('Helvetica')
     .fontSize(9)
     .fillColor('#66706a')
-    .text(`Algorithms: ${Object.keys(data.algorithmVersions).join(', ') || 'Not available'}`, {
+    .text(
+      `Algorithms: ${Object.keys(data.algorithmVersions).join(', ') || 'Not available'}`,
+      54,
+      top + 20,
+      {
+        width: 470,
+        lineGap: 3,
+      },
+    );
+  document.text(
+    'Generated by Antiplagitarism. Keep this report with the assignment review record.',
+    54,
+    top + 52,
+    {
       width: 470,
-      lineGap: 3,
-    });
-  document
-    .moveDown(0.35)
-    .text('Generated by Antiplagitarism. Keep this report with the assignment review record.', {
-      width: 470,
-    });
+    },
+  );
+  document.y = top + height;
+}
+
+function truncatePdfText(document: PDFKit.PDFDocument, value: string, width: number): string {
+  if (document.widthOfString(value) <= width) return value;
+  const suffix = '...';
+  let end = value.length;
+  while (end > 0 && document.widthOfString(`${value.slice(0, end)}${suffix}`) > width) end -= 1;
+  return `${value.slice(0, end).trimEnd()}${suffix}`;
+}
+
+function drawPdfArc(
+  document: PDFKit.PDFDocument,
+  x: number,
+  y: number,
+  radius: number,
+  start: number,
+  end: number,
+): void {
+  const canvas = document as unknown as {
+    arc: (x: number, y: number, radius: number, start: number, end: number) => void;
+  };
+  canvas.arc(x, y, radius, start, end);
 }
 
 function decoratePdfPage(document: PDFKit.PDFDocument, showContentSurface = true): void {
@@ -371,6 +492,34 @@ function riskTextColor(score: number): string {
   if (score >= 0.8) return '#96352d';
   if (score >= 0.5) return '#806113';
   return '#28613e';
+}
+
+function riskDistribution(pairs: ReportPair[]): {
+  high: number;
+  review: number;
+  low: number;
+  highPercent: number;
+  reviewPercent: number;
+  lowPercent: number;
+} {
+  const high = pairs.filter((pair) => pair.score >= 0.8).length;
+  const review = pairs.filter((pair) => pair.score >= 0.5 && pair.score < 0.8).length;
+  const low = pairs.length - high - review;
+  const total = pairs.length;
+  const highPercent = percentage(high, total);
+  const reviewPercent = percentage(review, total);
+  return {
+    high,
+    review,
+    low,
+    highPercent,
+    reviewPercent,
+    lowPercent: total === 0 ? 0 : 100 - highPercent - reviewPercent,
+  };
+}
+
+function percentage(value: number, total: number): number {
+  return total === 0 ? 0 : Math.round((value / total) * 100);
 }
 
 function percent(score: number): string {
