@@ -745,12 +745,12 @@ docs/
 
 ### Experiment runner
 
-- [ ] Описать experiment manifest: dataset version, split, algorithms, parameters, repetitions.
-- [ ] Записывать Git commit, image digest, parser/algorithm versions, seed и hardware profile.
-- [ ] Измерять wall time, CPU time, peak memory, artifacts и число candidate pairs.
-- [ ] Экспортировать raw results без ручного копирования из UI.
-- [ ] Добавить sanity checks и resumable experiment execution.
-- [ ] Создать notebook/script только для анализа зафиксированных raw results.
+- [x] Описать experiment manifest: dataset version, split, algorithms, parameters, repetitions.
+- [~] Записывать Git commit, image digest, parser/algorithm versions, seed и hardware profile: revision/seed/platform уже фиксируются; image digest и runtime versions будут добавлены в executor.
+- [~] Измерять wall time, CPU time, peak memory, artifacts и число candidate pairs: поля предусмотрены в raw contract, actual executor — следующий шаг.
+- [x] Экспортировать raw results без ручного копирования из UI.
+- [x] Добавить sanity checks и resumable experiment execution: runner запрещает calibration на test split, проверяет corpus provenance и использует stable run ID.
+- [x] Создать notebook/script только для анализа зафиксированных raw results.
 
 ### Метрики
 

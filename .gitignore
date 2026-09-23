@@ -20,3 +20,4 @@ packages/database/prisma/dev.db
 /artifacts/
 /uploads/
 benchmarks/generated/
+benchmarks/raw/
