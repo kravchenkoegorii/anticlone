@@ -697,7 +697,7 @@ docs/
 
 ### Производительность
 
-- [ ] Создать performance datasets на 10, 30–40, 100 и увеличивающиеся объёмы до выявления практического предела локальной машины.
+- [~] Создать performance datasets на 10, 30–40, 100 и увеличивающиеся объёмы до выявления практического предела локальной машины: deterministic generators для 10/40/100 доступны как `pnpm benchmark:datasets`; верхняя граница определяется замером на конкретной машине.
 - [ ] Измерить ingest throughput, preprocessing time и artifact size.
 - [ ] Измерить candidate count и compare throughput.
 - [ ] Измерить peak memory и влияние числа Go replicas.

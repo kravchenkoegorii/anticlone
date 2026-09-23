@@ -32,6 +32,7 @@
     "compose:dev": "docker compose -f compose.yaml -f compose.dev.yaml up --build",
     "compose:watch": "docker compose -f compose.yaml -f compose.dev.yaml watch",
     "corpus:generate": "node benchmarks/scripts/generate-corpus.mjs",
+    "benchmark:datasets": "node benchmarks/scripts/generate-performance-datasets.mjs",
     "experiment:prepare": "pnpm corpus:generate && node benchmarks/scripts/run-experiment.mjs"
   },
   "devDependencies": {
