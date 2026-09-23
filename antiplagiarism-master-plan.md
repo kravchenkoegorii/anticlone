@@ -684,7 +684,7 @@ docs/
 - [x] Защитить логи и ошибки от утечки кода, tokens и internal paths: structured logging redacts sensitive fields, suppresses long strings, omits stack traces and strips query strings from request paths.
 - [ ] Проверить dependencies и container images.
 - [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
-- [~] Добавить безопасное удаление assignment/run и связанные lifecycle rules: assignment очищает raw ZIP, source bundles, artifacts и reports после database cascade; lifecycle terminal run ожидает отдельного подтверждения.
+- [x] Добавить безопасное удаление assignment/run и связанные lifecycle rules: assignment очищает raw ZIP, source bundles, artifacts и reports после database cascade; terminal run удаляется только после завершения/cancel, CSRF-защиты, instructor authorization и audit event.
 
 ### Надёжность
 
@@ -854,8 +854,8 @@ docs/
 ### Задачи
 
 - [ ] Финализировать Groups visualization.
-- [ ] Добавить review decisions: `Reviewed`, `Expected similarity`, `Needs investigation`.
-- [ ] Добавить комментарии преподавателя.
+- [x] Добавить review decisions: `Reviewed`, `Expected similarity`, `Needs investigation` (с отдельным уровнем `Reviewed: suspicious`).
+- [x] Добавить комментарии преподавателя: сохраняются вместе с reviewer decision в транзакции.
 - [ ] Расширить CSV export финальными experiment/group fields без нарушения обратной совместимости.
 - [ ] Дополнить self-contained HTML report исследовательской сводкой и группами.
 - [ ] Финализировать PDF layout для демонстрации и будущей защиты.

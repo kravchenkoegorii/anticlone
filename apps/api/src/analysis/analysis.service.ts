@@ -14,6 +14,7 @@ import type { Queue } from 'bullmq';
 
 import { PrismaService } from '../infrastructure/prisma.service.js';
 import { RedisService } from '../infrastructure/redis.service.js';
+import { ObjectStorageService } from '../infrastructure/object-storage.service.js';
 import type { CreateAnalysisRunDto, UpdateReviewDto } from './analysis.dto.js';
 import { ANALYSIS_QUEUE, type AnalysisQueuePayload } from './analysis.queue.js';
 
@@ -58,6 +59,7 @@ export class AnalysisService implements OnModuleDestroy {
     @Inject(RedisService) private readonly redis: RedisService,
     @Inject(ANALYSIS_QUEUE) private readonly queue: Queue<AnalysisQueuePayload>,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(ObjectStorageService) private readonly storage?: ObjectStorageService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -186,13 +188,25 @@ export class AnalysisService implements OnModuleDestroy {
       select: { id: true },
     });
     if (result === null) throw new NotFoundException('Comparison result was not found.');
-    const comment = dto.comment?.trim();
-    return this.prisma.client.comparisonResult.update({
-      where: { id: result.id },
-      data: {
-        reviewLabel: dto.label ?? null,
-        reviewComment: comment === undefined || comment === '' ? null : comment,
-      },
+    const trimmedComment = dto.comment?.trim();
+    const comment = trimmedComment === '' ? null : (trimmedComment ?? null);
+    const label = dto.label ?? 'NEEDS_REVIEW';
+    return this.prisma.client.$transaction(async (transaction) => {
+      const updated = await transaction.comparisonResult.update({
+        where: { id: result.id },
+        data: { reviewLabel: label, reviewComment: comment },
+      });
+      await transaction.reviewDecision.upsert({
+        where: { comparisonResultId: result.id },
+        create: {
+          comparisonResultId: result.id,
+          reviewerId: userId,
+          label,
+          comment,
+        },
+        update: { reviewerId: userId, label, comment },
+      });
+      return updated;
     });
   }
 
@@ -261,8 +275,9 @@ export class AnalysisService implements OnModuleDestroy {
           ? configuration.algorithms[0].scope
           : 'project',
       candidateStrategy:
-        configuration.algorithms?.[0]?.candidateStrategy === 'inverted-fingerprints'
-          ? 'inverted-fingerprints'
+        configuration.algorithms?.[0]?.candidateStrategy === 'inverted-fingerprints' ||
+        configuration.algorithms?.[0]?.candidateStrategy === 'minhash-lsh'
+          ? configuration.algorithms[0].candidateStrategy
           : 'all-pairs',
     }).then(async (created) => {
       await this.prisma.client.$transaction([
@@ -282,6 +297,45 @@ export class AnalysisService implements OnModuleDestroy {
       ]);
       return this.get(userId, created.id);
     });
+  }
+
+  async delete(userId: string, runId: string): Promise<void> {
+    const run = await this.prisma.client.analysisRun.findFirst({
+      where: {
+        id: runId,
+        assignment: { course: { members: { some: { userId, role: { in: instructorRoles } } } } },
+      },
+      select: {
+        id: true,
+        status: true,
+        jobs: { select: { id: true, resultObjectKey: true } },
+        reports: { select: { objectKey: true } },
+      },
+    });
+    if (run === null) throw new NotFoundException('Analysis run was not found.');
+    if (!terminalStatuses.includes(run.status)) {
+      throw new ConflictException('Cancel an active analysis run before deleting it.');
+    }
+    await this.prisma.client.$transaction([
+      this.prisma.client.analysisRun.delete({ where: { id: run.id } }),
+      this.prisma.client.auditEvent.create({
+        data: {
+          actorUserId: userId,
+          action: 'analysis.delete',
+          resourceType: 'AnalysisRun',
+          resourceId: run.id,
+        },
+      }),
+    ]);
+    await Promise.all(run.jobs.map((job) => this.queue.remove(job.id).catch(() => undefined)));
+    const storage = this.storage;
+    if (storage === undefined) throw new Error('Object storage is unavailable.');
+    await Promise.all([
+      ...run.jobs.flatMap((job) =>
+        job.resultObjectKey === null ? [] : [storage.deleteAnalysisArtifact(job.resultObjectKey)],
+      ),
+      ...run.reports.map((report) => storage.deleteReport(report.objectKey)),
+    ]);
   }
 
   private async enqueue(algorithmJobId: string): Promise<void> {

@@ -328,10 +328,10 @@ function ReviewEditor({
       <label>
         <span>Review label</span>
         <select value={label} onChange={(event) => setLabel(event.target.value)}>
-          <option value="NEEDS_REVIEW">Needs review</option>
-          <option value="ACCEPTABLE">Acceptable</option>
-          <option value="SUSPICIOUS">Suspicious</option>
-          <option value="CONFIRMED">Confirmed</option>
+          <option value="NEEDS_REVIEW">Needs investigation</option>
+          <option value="ACCEPTABLE">Expected similarity</option>
+          <option value="SUSPICIOUS">Reviewed: suspicious</option>
+          <option value="CONFIRMED">Reviewed: confirmed</option>
         </select>
       </label>
       <label>

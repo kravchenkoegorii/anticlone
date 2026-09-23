@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -90,6 +91,13 @@ export class AnalysisController {
     @Body() dto: UpdateReviewDto,
   ) {
     return this.analysis.updateReview(userId(request), resultId, dto);
+  }
+
+  @Delete('analysis-runs/:runId')
+  @HttpCode(204)
+  @UseGuards(CsrfGuard)
+  async delete(@Req() request: AuthenticatedRequest, @Param('runId') runId: string): Promise<void> {
+    await this.analysis.delete(userId(request), runId);
   }
 
   @Get('comparison-results/:resultId/source')
