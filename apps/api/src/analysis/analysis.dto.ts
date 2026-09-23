@@ -10,8 +10,8 @@ export class CreateAnalysisRunDto {
   scope?: 'project' | 'file' | 'function';
 
   @IsOptional()
-  @IsIn(['all-pairs', 'inverted-fingerprints'])
-  candidateStrategy?: 'all-pairs' | 'inverted-fingerprints';
+  @IsIn(['all-pairs', 'inverted-fingerprints', 'minhash-lsh'])
+  candidateStrategy?: 'all-pairs' | 'inverted-fingerprints' | 'minhash-lsh';
 }
 
 export class RetryAnalysisRunDto {

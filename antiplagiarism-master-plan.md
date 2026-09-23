@@ -783,8 +783,8 @@ docs/
 
 ### Candidate generation
 
-- [ ] C3 MinHash + LSH как третья обязательная стратегия.
-- [ ] C4 Token Prefix/Inverted Index оставить дополнительным, если позволяет срок.
+- [x] C3 MinHash + LSH как третья обязательная стратегия.
+- [x] C4 Token Prefix/Inverted Index оставить дополнительным, если позволяет срок: inverted fingerprints уже доступны как отдельная стратегия.
 - [ ] Сравнить candidate recall, reduction ratio, время и память.
 
 ### Группы

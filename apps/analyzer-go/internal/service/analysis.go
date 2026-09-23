@@ -270,6 +270,45 @@ func selectCandidatePairs(documents []similarity.Document, values map[string]str
 		}
 		return pairs, CandidateSearchStats{Strategy: "all-pairs", AllPairs: allPairs, CandidatePairs: len(pairs)}, nil
 	}
+	if strategy == "minhash-lsh" {
+		signatureSize, err := positiveInt(values, "minhashSignatureSize", 64)
+		if err != nil {
+			return nil, CandidateSearchStats{}, err
+		}
+		bands, err := positiveInt(values, "minhashBands", 8)
+		if err != nil {
+			return nil, CandidateSearchStats{}, err
+		}
+		minSharedBands, err := positiveInt(values, "minhashMinSharedBands", 1)
+		if err != nil {
+			return nil, CandidateSearchStats{}, err
+		}
+		candidateDocuments := make([]candidates.Document, len(documents))
+		indices := make(map[string]int, len(documents))
+		for index, document := range documents {
+			candidateDocuments[index] = candidates.Document{ID: document.SubmissionKey, Tokens: document.Tokens}
+			indices[document.SubmissionKey] = index
+		}
+		selected := candidates.MinHashLSH(candidateDocuments, signatureSize, bands, minSharedBands)
+		pairs := make([][2]int, 0, len(selected))
+		for _, pair := range selected {
+			left, leftFound := indices[pair.LeftID]
+			right, rightFound := indices[pair.RightID]
+			if leftFound && rightFound {
+				if left > right {
+					left, right = right, left
+				}
+				pairs = append(pairs, [2]int{left, right})
+			}
+		}
+		sort.Slice(pairs, func(left, right int) bool {
+			if pairs[left][0] == pairs[right][0] {
+				return pairs[left][1] < pairs[right][1]
+			}
+			return pairs[left][0] < pairs[right][0]
+		})
+		return pairs, CandidateSearchStats{Strategy: strategy, AllPairs: allPairs, CandidatePairs: len(pairs)}, nil
+	}
 	if strategy != "inverted-fingerprints" {
 		return nil, CandidateSearchStats{}, errors.New("unsupported candidate strategy")
 	}

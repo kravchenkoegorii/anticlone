@@ -124,6 +124,7 @@ export function AnalysisDialog({
               >
                 <option value="all-pairs">All pairs (exact baseline)</option>
                 <option value="inverted-fingerprints">Inverted fingerprints (faster)</option>
+                <option value="minhash-lsh">MinHash + LSH (research filter)</option>
               </select>
               <small>All pairs is exact; fingerprints reduce comparisons on larger groups.</small>
             </label>
