@@ -44,6 +44,39 @@ function analysisRunPath(runId: string, courseId?: string): string {
   return `/analysis-runs/${runId}?fromCourse=${encodeURIComponent(courseId)}`;
 }
 
+function assignmentStatus(assignment: Assignment): { label: string; completed: boolean } {
+  const latest = assignment.latestAnalysis;
+  if (latest?.status === 'COMPLETED' || latest?.status === 'PARTIALLY_COMPLETED') {
+    return { label: 'Analysis complete', completed: true };
+  }
+  if (latest?.status === 'RUNNING' || latest?.status === 'QUEUED') {
+    return { label: 'Analysis in progress', completed: false };
+  }
+  if (latest?.status === 'FAILED' || latest?.status === 'CANCELED') {
+    return { label: 'Latest analysis needs attention', completed: false };
+  }
+  if (assignment.ingestionStatus === 'READY_FOR_ANALYSIS') {
+    return { label: 'Ready for analysis', completed: true };
+  }
+  if (assignment.ingestionStatus === 'READY_FOR_REVIEW')
+    return { label: 'Review archive', completed: false };
+  if (assignment.ingestionStatus === 'SCANNING')
+    return { label: 'Scanning archive', completed: false };
+  if (assignment.ingestionStatus === 'FAILED') {
+    return { label: 'Archive needs attention', completed: false };
+  }
+  return { label: 'Ready for upload', completed: false };
+}
+
+function AssignmentStatus({ assignment }: { assignment: Assignment }) {
+  const status = assignmentStatus(assignment);
+  return (
+    <span className={`status-pill assignment-status ${status.completed ? 'status-completed' : ''}`}>
+      {status.label}
+    </span>
+  );
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
@@ -547,6 +580,17 @@ function CoursePage({ user }: { user: User }) {
       ]);
     },
   });
+  const removeAssignment = useMutation({
+    mutationFn: (assignmentId: string) =>
+      api<undefined>(`/assignments/${assignmentId}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['course', courseId] }),
+        client.invalidateQueries({ queryKey: ['courses'] }),
+        client.invalidateQueries({ queryKey: ['overview'] }),
+      ]);
+    },
+  });
 
   if (course.isPending)
     return (
@@ -727,19 +771,7 @@ function CoursePage({ user }: { user: User }) {
                   </p>
                 </div>
                 <div className="assignment-action">
-                  <span
-                    className={`status-pill assignment-status ${assignment.ingestionStatus === 'READY_FOR_ANALYSIS' ? 'status-completed' : ''}`}
-                  >
-                    {assignment.ingestionStatus === 'READY_FOR_ANALYSIS'
-                      ? 'Ready for analysis'
-                      : assignment.ingestionStatus === 'READY_FOR_REVIEW'
-                        ? 'Review archive'
-                        : assignment.ingestionStatus === 'SCANNING'
-                          ? 'Scanning archive'
-                          : assignment.ingestionStatus === 'FAILED'
-                            ? 'Archive needs attention'
-                            : 'Ready for upload'}
-                  </span>
+                  <AssignmentStatus assignment={assignment} />
                   <button onClick={() => setUploadAssignment(assignment)}>
                     {assignment.submissionCount !== undefined && assignment.submissionCount > 0
                       ? 'Upload another ZIP'
@@ -765,6 +797,21 @@ function CoursePage({ user }: { user: User }) {
                     {assignment.latestAnalysis === undefined || assignment.latestAnalysis === null
                       ? 'Analyze'
                       : 'Analyze again'}
+                  </button>
+                  <button
+                    className="danger-button compact"
+                    disabled={removeAssignment.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Delete “${assignment.name}”, its uploaded ZIP, submissions, and analysis history?`,
+                        )
+                      ) {
+                        removeAssignment.mutate(assignment.id);
+                      }
+                    }}
+                  >
+                    Delete
                   </button>
                 </div>
                 {assignment.recentAnalyses !== undefined &&

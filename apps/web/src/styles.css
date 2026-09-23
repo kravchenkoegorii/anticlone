@@ -529,8 +529,10 @@ textarea:focus {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  align-items: start;
 }
 .course-card {
+  align-self: start;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -779,6 +781,11 @@ textarea:focus {
   border-color: #cdd4d0;
   background: #fff;
   font-size: 12px;
+}
+.assignment-action .danger-button {
+  border-color: #d7b9b5;
+  background: transparent;
+  color: var(--danger);
 }
 .assignment-history {
   grid-column: 1 / -1;
