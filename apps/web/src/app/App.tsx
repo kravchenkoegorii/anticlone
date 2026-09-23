@@ -154,6 +154,9 @@ function Protected({ children }: { children: (user: User) => ReactNode }) {
 function Shell({ user, children }: { user: User; children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+  );
   const logout = useMutation({
     mutationFn: () => api<undefined>('/auth/logout', { method: 'POST' }, false),
     onSettled: () => {
@@ -170,6 +173,19 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <nav>
           <Link to="/overview">Overview</Link>
           <Link to="/courses">Courses</Link>
+          <button
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            className="theme-button"
+            onClick={() => {
+              const next = theme === 'dark' ? 'light' : 'dark';
+              document.documentElement.dataset.theme = next;
+              window.localStorage.setItem('theme', next);
+              setTheme(next);
+            }}
+            type="button"
+          >
+            {theme === 'dark' ? 'Light' : 'Dark'}
+          </button>
           <span className="user-chip">{user.displayName.slice(0, 1).toUpperCase()}</span>
           <button className="text-button" onClick={() => logout.mutate()}>
             Sign out

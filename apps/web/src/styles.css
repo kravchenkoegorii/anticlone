@@ -21,6 +21,22 @@
   --risk-high: #9e352d;
   --risk-high-surface: #fdebe8;
   --shadow: 0 24px 70px rgb(20 42 34 / 10%);
+  --page: #f5f6f1;
+}
+
+:root[data-theme='dark'] {
+  color: #edf4ef;
+  background: #15211c;
+  --ink: #edf4ef;
+  --muted: #a8b6ae;
+  --line: #3a4b42;
+  --surface: #203027;
+  --forest: #b9e5c9;
+  --page: #15211c;
+  --risk-low-surface: #1d3d2a;
+  --risk-review-surface: #4c3a10;
+  --risk-high-surface: #512923;
+  --shadow: 0 24px 70px rgb(0 0 0 / 30%);
 }
 
 * {
@@ -30,6 +46,31 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--page);
+}
+
+:root[data-theme='dark'] .app-header,
+:root[data-theme='dark'] .course-card,
+:root[data-theme='dark'] .assignment-list,
+:root[data-theme='dark'] .overview-list,
+:root[data-theme='dark'] .run-jobs-list,
+:root[data-theme='dark'] .pair-result,
+:root[data-theme='dark'] .code-panel,
+:root[data-theme='dark'] .matrix-wrap,
+:root[data-theme='dark'] .state {
+  background: var(--surface);
+}
+:root[data-theme='dark'] .code-panel label,
+:root[data-theme='dark'] .representation-tabs button,
+:root[data-theme='dark'] .fragment-list button:hover {
+  background: #293a30;
+}
+:root[data-theme='dark'] input,
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] textarea {
+  border-color: var(--line);
+  background: #18271f;
+  color: var(--ink);
 }
 button,
 input,
@@ -299,6 +340,15 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 20px;
+}
+.theme-button {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
 }
 .app-header nav > a {
   color: #3c4842;

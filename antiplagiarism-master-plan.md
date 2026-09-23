@@ -655,7 +655,7 @@ docs/
 - [ ] Не кодировать состояние только цветом.
 - [x] Добавить keyboard navigation и focus management: нативный focus-visible и ArrowLeft/ArrowRight navigation для tablists.
 - [ ] Реализовать empty/loading/error/reconnecting/partial states.
-- [ ] Проверить светлую и тёмную темы.
+- [x] Проверить светлую и тёмную темы: theme toggle сохраняет выбор в localStorage, учитывает системную тему при первом запуске и применяет контрастные tokens.
 - [x] Сделать desktop-first layout с приемлемой tablet adaptation.
 
 ### Acceptance check

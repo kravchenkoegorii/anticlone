@@ -6,6 +6,13 @@ import { BrowserRouter } from 'react-router';
 import { App } from './app/App.js';
 import './styles.css';
 
+const savedTheme = window.localStorage.getItem('theme');
+if (savedTheme === 'dark' || savedTheme === 'light') {
+  document.documentElement.dataset.theme = savedTheme;
+} else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+  document.documentElement.dataset.theme = 'dark';
+}
+
 const queryClient = new QueryClient();
 const root = document.getElementById('root');
 
