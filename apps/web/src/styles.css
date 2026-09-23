@@ -25,6 +25,7 @@
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   color: #edf4ef;
   background: #15211c;
   --ink: #edf4ef;
@@ -33,10 +34,117 @@
   --surface: #203027;
   --forest: #b9e5c9;
   --page: #15211c;
+  --danger: #ffd1ca;
+  --risk-low: #bce7ca;
+  --risk-review: #ffe6a0;
+  --risk-high: #ffd1ca;
   --risk-low-surface: #1d3d2a;
   --risk-review-surface: #4c3a10;
   --risk-high-surface: #512923;
   --shadow: 0 24px 70px rgb(0 0 0 / 30%);
+}
+
+:root[data-theme='dark'] .app-header {
+  background: rgb(21 33 28 / 88%);
+}
+
+:root[data-theme='dark'] .app-header nav > a,
+:root[data-theme='dark'] .text-button,
+:root[data-theme='dark'] .close-button,
+:root[data-theme='dark'] .field small,
+:root[data-theme='dark'] .field > small,
+:root[data-theme='dark'] .course-card dt,
+:root[data-theme='dark'] .matrix-empty,
+:root[data-theme='dark'] .preview-files .excluded {
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .user-chip,
+:root[data-theme='dark'] .course-icon,
+:root[data-theme='dark'] .state-symbol,
+:root[data-theme='dark'] .language-badge,
+:root[data-theme='dark'] .status-pill {
+  background: #293b32;
+  color: #c8ead4;
+}
+
+:root[data-theme='dark'] .card-link,
+:root[data-theme='dark'] .back-link,
+:root[data-theme='dark'] .switch-auth a,
+:root[data-theme='dark'] .report-links a,
+:root[data-theme='dark'] .fragment-list code {
+  color: var(--forest);
+}
+
+:root[data-theme='dark'] .secondary-button,
+:root[data-theme='dark'] .assignment-action button,
+:root[data-theme='dark'] .representation-tabs button {
+  border-color: var(--line);
+  background: #26372e;
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .representation-tabs button.active,
+:root[data-theme='dark'] .fragment-list button:hover,
+:root[data-theme='dark'] .report-links a:hover {
+  border-color: #65957f;
+  background: #2d4338;
+}
+
+:root[data-theme='dark'] .modal,
+:root[data-theme='dark'] .analysis-status,
+:root[data-theme='dark'] .analysis-job,
+:root[data-theme='dark'] .analysis-results article {
+  background: var(--surface);
+}
+
+:root[data-theme='dark'] .upload-drop,
+:root[data-theme='dark'] .preview-tree summary,
+:root[data-theme='dark'] .code-panel label {
+  border-color: var(--line);
+  background: #293a30;
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .resume-note,
+:root[data-theme='dark'] .progress-track,
+:root[data-theme='dark'] .part-dot,
+:root[data-theme='dark'] .skeleton {
+  background: #2a3b32;
+}
+
+:root[data-theme='dark'] .preview-files label {
+  border-color: var(--line);
+}
+
+:root[data-theme='dark'] .preview-files .excluded {
+  background: #26372e;
+}
+
+:root[data-theme='dark'] .ingestion-ready,
+:root[data-theme='dark'] .success,
+:root[data-theme='dark'] .status-completed {
+  border-color: #3f8158;
+  background: #1d3d2a;
+  color: #bce7ca;
+}
+
+:root[data-theme='dark'] .review-warning {
+  border-color: #b89a36;
+  background: #4c3a10;
+  color: #ffe6a0;
+}
+
+:root[data-theme='dark'] .error,
+:root[data-theme='dark'] .status-failed,
+:root[data-theme='dark'] .status-canceled {
+  border-color: #c86b62;
+  background: #512923;
+  color: #ffd1ca;
+}
+
+:root[data-theme='dark'] .skeleton {
+  background: linear-gradient(100deg, #26372e 20%, #344a3e 50%, #26372e 80%);
 }
 
 * {
