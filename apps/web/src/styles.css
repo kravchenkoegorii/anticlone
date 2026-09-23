@@ -1047,6 +1047,7 @@ textarea:focus {
   padding: 0 8px;
 }
 .review-editor textarea {
+  height: 36px;
   min-height: 36px;
   padding: 8px;
 }

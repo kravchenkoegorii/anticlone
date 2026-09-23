@@ -392,7 +392,7 @@ function ReviewEditor({
       </label>
       <label>
         <span>Reviewer comment</span>
-        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={2} />
+        <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={1} />
       </label>
       {error !== undefined && <p className="error">{error}</p>}
       <button disabled={isSaving} onClick={() => onSave(label, comment)} type="button">
