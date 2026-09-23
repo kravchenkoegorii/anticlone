@@ -728,7 +728,7 @@ docs/
 - [x] Зафиксировать происхождение каждого файла, specification/prompt, seed и историю преобразований.
 - [x] Разделить train/validation/test по базовой работе и заданию, чтобы производные не попадали в разные splits.
 - [~] Не подбирать threshold/weights на test split: split boundary и policy описаны; enforcement появится вместе с experiment runner.
-- [ ] Считать metrics отдельно по языкам и агрегировать macro-average без доминирования самого большого generated subset.
+- [x] Считать metrics отдельно по языкам и агрегировать macro-average без доминирования самого большого generated subset (`benchmarks/analysis/summarize-experiment.mjs`).
 
 ### Мутации
 
@@ -754,9 +754,9 @@ docs/
 
 ### Метрики
 
-- [ ] Precision, Recall и F1 при зафиксированном threshold.
-- [ ] Precision-Recall curve и PR-AUC как основные для дисбаланса.
-- [ ] ROC-AUC как дополнительная метрика.
+- [x] Precision, Recall и F1 при зафиксированном threshold.
+- [x] Precision-Recall curve и PR-AUC как основные для дисбаланса.
+- [x] ROC-AUC как дополнительная метрика.
 - [ ] False positives и false negatives по категориям.
 - [ ] Robustness по типу и силе маскировки.
 - [ ] Candidate recall и reduction ratio.
