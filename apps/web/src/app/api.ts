@@ -37,6 +37,9 @@ export interface Assignment {
     | 'FAILED'
     | null;
   latestAnalysis?: Pick<AnalysisRun, 'id' | 'status' | 'progress'> & { completedAt: string | null };
+  recentAnalyses?: Array<
+    Pick<OverviewRun, 'id' | 'status' | 'progress' | 'createdAt' | 'completedAt'>
+  >;
 }
 
 export interface AnalysisRun {

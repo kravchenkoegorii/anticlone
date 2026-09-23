@@ -60,8 +60,14 @@ export class CourseService {
             },
             analysisRuns: {
               orderBy: { createdAt: 'desc' },
-              take: 1,
-              select: { id: true, status: true, progress: true, completedAt: true },
+              take: 5,
+              select: {
+                id: true,
+                status: true,
+                progress: true,
+                createdAt: true,
+                completedAt: true,
+              },
             },
           },
         },
@@ -75,6 +81,7 @@ export class CourseService {
           submissionCount: _count.submissions,
           ingestionStatus: ingestionManifests[0]?.status ?? null,
           latestAnalysis: analysisRuns[0] ?? null,
+          recentAnalyses: analysisRuns,
         }),
       ),
     };

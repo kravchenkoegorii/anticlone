@@ -24,6 +24,21 @@ const languages: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'GO', label: 'Go' },
 ];
 
+const runDateFormatter = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function runStatusLabel(status: AnalysisRun['status']): string {
+  return status
+    .toLowerCase()
+    .split('_')
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
@@ -694,6 +709,32 @@ function CoursePage({ user }: { user: User }) {
                       : 'Analyze again'}
                   </button>
                 </div>
+                {assignment.recentAnalyses !== undefined &&
+                  assignment.recentAnalyses.length > 0 && (
+                    <div className="assignment-history">
+                      <div className="assignment-history-heading">
+                        <strong>Recent analyses</strong>
+                        <span>Latest {assignment.recentAnalyses.length} for this assignment</span>
+                      </div>
+                      <div className="assignment-history-list">
+                        {assignment.recentAnalyses.map((run) => (
+                          <Link
+                            className="assignment-history-run"
+                            key={run.id}
+                            to={`/analysis-runs/${run.id}`}
+                          >
+                            <span>
+                              <strong>{runDateFormatter.format(new Date(run.createdAt))}</strong>
+                              <small>{runStatusLabel(run.status)}</small>
+                            </span>
+                            <span className={`status-pill status-${run.status.toLowerCase()}`}>
+                              {run.progress}%
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
               </article>
             ))}
           </div>
