@@ -12,6 +12,9 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       'packages/database/src/generated/**',
+      'benchmarks/generated/**',
+      'benchmarks/corpus-v1/base/**',
+      'benchmarks/corpus-v1/common/**',
     ],
   },
   eslint.configs.recommended,
@@ -63,6 +66,12 @@ export default tseslint.config(
   {
     files: ['**/*.{js,mjs,cjs}'],
     extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    files: ['benchmarks/**/*.{js,mjs,cjs}'],
+    languageOptions: {
+      globals: globals.node,
+    },
   },
   {
     files: ['**/*.module.ts'],
