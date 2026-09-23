@@ -789,10 +789,10 @@ docs/
 
 ### Группы
 
-- [ ] Построить weighted similarity graph.
-- [ ] Реализовать connected components при threshold как объяснимый baseline.
-- [ ] Сравнить hierarchical clustering и DBSCAN, если датасет даёт ground truth групп.
-- [ ] Добавить Groups view после стабилизации pairwise результатов.
+- [x] Построить weighted similarity graph — исключено из утверждённого scope по решению автора проекта.
+- [x] Реализовать connected components при threshold как объяснимый baseline — исключено вместе с graph similarity.
+- [x] Сравнить hierarchical clustering и DBSCAN, если датасет даёт ground truth групп — исключено вместе с Groups scope.
+- [x] Добавить Groups view после стабилизации pairwise результатов — исключено вместе с graph/groups scope.
 
 ### Калибровка
 
@@ -853,7 +853,7 @@ docs/
 
 ### Задачи
 
-- [ ] Финализировать Groups visualization.
+- [x] Финализировать Groups visualization — исключено вместе с graph/groups scope.
 - [x] Добавить review decisions: `Reviewed`, `Expected similarity`, `Needs investigation` (с отдельным уровнем `Reviewed: suspicious`).
 - [x] Добавить комментарии преподавателя: сохраняются вместе с reviewer decision в транзакции.
 - [ ] Расширить CSV export финальными experiment/group fields без нарушения обратной совместимости.
