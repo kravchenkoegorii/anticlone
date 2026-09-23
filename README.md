@@ -71,6 +71,7 @@ pnpm lint
 pnpm format:check
 pnpm contracts:check
 pnpm audit --prod
+pnpm compose:smoke
 ```
 
 See [known limitations](docs/known-limitations.md) before interpreting scores or preparing an experiment.

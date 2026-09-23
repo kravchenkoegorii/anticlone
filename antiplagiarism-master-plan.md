@@ -1113,7 +1113,7 @@ docs/
 
 Проект считается завершённым, когда одновременно выполнено следующее:
 
-- [ ] Полный основной сценарий работает из чистого Docker Compose окружения.
+- [~] Полный основной сценарий работает из чистого Docker Compose окружения: full-stack readiness проверяется `pnpm compose:smoke`; user-flow E2E остаётся отдельным прогоном.
 - [ ] Ingest и parsers для JavaScript/TypeScript, Python, Java и Go безопасны и покрыты adversarial fixtures.
 - [ ] Реализованы и протестированы восемь основных сравнительных методов.
 - [ ] Реализованы и сравнены минимум три candidate strategies.

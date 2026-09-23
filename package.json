@@ -31,6 +31,7 @@
     "compose:down": "docker compose down",
     "compose:dev": "docker compose -f compose.yaml -f compose.dev.yaml up --build",
     "compose:watch": "docker compose -f compose.yaml -f compose.dev.yaml watch",
+    "compose:smoke": "docker compose ps --status running && curl --fail --silent --show-error http://127.0.0.1:3000/v1/health/ready && curl --fail --silent --show-error http://127.0.0.1:3001/health/ready && curl --fail --silent --show-error http://127.0.0.1:5173/health",
     "corpus:generate": "node benchmarks/scripts/generate-corpus.mjs",
     "benchmark:datasets": "node benchmarks/scripts/generate-performance-datasets.mjs",
     "experiment:prepare": "pnpm corpus:generate && node benchmarks/scripts/run-experiment.mjs"
