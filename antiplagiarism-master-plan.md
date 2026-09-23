@@ -881,9 +881,9 @@ docs/
 - [ ] Выполнить frontend UX/accessibility/performance review.
 - [ ] Проверить Docker images, SBOM/dependency reports и secret scan.
 - [ ] Проверить backup/restore или documented data reset для demo.
-- [ ] Добавить README с architecture, setup, limits и troubleshooting.
-- [ ] Добавить runbook для stuck/failed runs.
-- [ ] Зафиксировать known limitations.
+- [x] Добавить README с architecture, setup, limits и troubleshooting.
+- [x] Добавить runbook для stuck/failed runs.
+- [x] Зафиксировать known limitations.
 - [ ] Создать release tag и сохранить digests используемых images.
 - [ ] Если нужен cloud demo — развернуть только после локальной release candidate.
 

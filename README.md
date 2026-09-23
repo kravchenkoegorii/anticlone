@@ -4,9 +4,9 @@ Antiplagitarism is a research-oriented web system for detecting and explaining
 structural similarity in student source-code submissions. It helps instructors
 review suspicious pairs; it does not make an automatic plagiarism verdict.
 
-## Current status
+## What is implemented
 
-The repository is in the implementation phase. The initial monorepo contains:
+The monorepo contains a working local product stack with:
 
 - a React/Vite frontend;
 - a NestJS API;
@@ -15,7 +15,10 @@ The repository is in the implementation phase. The initial monorepo contains:
 - Prisma/PostgreSQL persistence;
 - Redis/BullMQ orchestration;
 - MinIO object storage;
-- versioned protobuf contracts.
+- versioned protobuf contracts;
+- resumable ZIP upload, safe ingest preview and source-bundle storage;
+- durable analysis runs, realtime progress, eight explainable methods and candidate search;
+- pair/matrix results, synchronized source comparison, review decisions and CSV/HTML/PDF exports.
 
 Supported structured-analysis profiles planned for the MVP are JavaScript,
 TypeScript, Python, Java, and Go. One assignment uses one language. C, C++, and
@@ -55,14 +58,22 @@ future thesis text is planned in Ukrainian.
 - `antiplagiarism-master-plan.md` — implementation and research roadmap
 - `docs/adr/` — architecture decisions
 - `docs/technology-versions.md` — pinned toolchain and dependency rationale
+- `docs/runbook.md` — operational recovery and safe demo-reset guidance
+- `docs/known-limitations.md` — scope and interpretation limits
 - `proto/antiplagiarism/analysis/v1/analysis.proto` — analyzer contract
 
-## Current limitations
+## Verification
 
-- The current commit is an executable foundation, not the finished product.
-- Upload, safe ZIP ingest, authentication, and comparison execution are the next vertical slices.
-- Structured comparison is limited to the five declared language profiles.
-- The system never treats a similarity score as proof of plagiarism.
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm contracts:check
+pnpm audit --prod
+```
+
+See [known limitations](docs/known-limitations.md) before interpreting scores or preparing an experiment.
 
 ## License
 
