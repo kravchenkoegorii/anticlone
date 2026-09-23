@@ -19,3 +19,4 @@ packages/database/prisma/dev.db
 /tmp/
 /artifacts/
 /uploads/
+benchmarks/generated/

@@ -29,7 +29,8 @@
     "compose:up": "docker compose up --build",
     "compose:down": "docker compose down",
     "compose:dev": "docker compose -f compose.yaml -f compose.dev.yaml up --build",
-    "compose:watch": "docker compose -f compose.yaml -f compose.dev.yaml watch"
+    "compose:watch": "docker compose -f compose.yaml -f compose.dev.yaml watch",
+    "corpus:generate": "node benchmarks/scripts/generate-corpus.mjs"
   },
   "devDependencies": {
     "@bufbuild/buf": "1.73.0",

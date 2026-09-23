@@ -684,7 +684,7 @@ docs/
 - [ ] Защитить логи и ошибки от утечки кода, tokens и internal paths.
 - [ ] Проверить dependencies и container images.
 - [x] Проверить security headers, cookie flags, CORS и CSRF: strict cookies/CSRF уже используются; явный origins allowlist, CSP, frame/referrer/type headers и production HSTS добавлены.
-- [~] Добавить безопасное удаление assignment/run и связанные lifecycle rules: удаление assignment очищает raw ZIP, source bundles, artifacts и reports после database cascade; отдельный lifecycle run остаётся следующим шагом.
+- [x] Добавить безопасное удаление assignment/run и связанные lifecycle rules: terminal run и assignment очищают связанные raw ZIP, source bundles, artifacts и reports после database cascade; активный run требуется сначала отменить.
 
 ### Надёжность
 
@@ -718,16 +718,16 @@ docs/
 
 ### Ground truth и данные
 
-- [ ] Создать собственный versioned synthetic corpus без реальных студенческих работ.
-- [ ] Подготовить реалистичные задания для JavaScript/TypeScript, Python, Java и Go: алгоритмы и структуры данных, обработка файлов/текста, async/concurrent processing, небольшой service/domain model и UI-компоненты там, где язык применим.
-- [ ] Для каждого задания создать несколько действительно независимых базовых решений с разной декомпозицией, именованием и control flow.
-- [ ] Использовать независимые решения одного задания как negative/hard-negative examples, а не случайный код разных предметных областей.
-- [ ] Добавить общий starter template и типичный boilerplate для проверки ложных совпадений.
-- [ ] Создать controlled positive pairs из базовых решений.
-- [ ] Реализовать воспроизводимые мутации с seed и журналом операций.
-- [ ] Зафиксировать происхождение каждого файла, specification/prompt, seed и историю преобразований.
-- [ ] Разделить train/validation/test по базовой работе и заданию, чтобы производные не попадали в разные splits.
-- [ ] Не подбирать threshold/weights на test split.
+- [x] Создать собственный versioned synthetic corpus без реальных студенческих работ (`benchmarks/corpus-v1`).
+- [~] Подготовить реалистичные задания для JavaScript/TypeScript, Python, Java и Go: базовые задания на поиск, CSV, ledger и обработку текста готовы; расширенный concurrent/service/UI набор — следующий шаг.
+- [x] Для каждого задания создать несколько действительно независимых базовых решений с разной декомпозицией, именованием и control flow.
+- [x] Использовать независимые решения одного задания как negative/hard-negative examples, а не случайный код разных предметных областей.
+- [x] Добавить общий starter template и типичный boilerplate для проверки ложных совпадений.
+- [x] Создать controlled positive pairs из базовых решений.
+- [x] Реализовать воспроизводимые мутации с seed и журналом операций.
+- [x] Зафиксировать происхождение каждого файла, specification/prompt, seed и историю преобразований.
+- [x] Разделить train/validation/test по базовой работе и заданию, чтобы производные не попадали в разные splits.
+- [~] Не подбирать threshold/weights на test split: split boundary и policy описаны; enforcement появится вместе с experiment runner.
 - [ ] Считать metrics отдельно по языкам и агрегировать macro-average без доминирования самого большого generated subset.
 
 ### Мутации
