@@ -1041,10 +1041,13 @@ textarea:focus {
   padding: 0 10px;
   border: 0;
   border-radius: 6px;
-  background: var(--forest);
-  color: #fff;
+  background: var(--accent);
+  color: #132019;
   font-size: 11px;
   font-weight: 800;
+}
+.review-editor button:hover:not(:disabled) {
+  background: var(--accent-dark);
 }
 .comparison-workspace {
   display: grid;
