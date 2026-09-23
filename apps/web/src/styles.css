@@ -860,6 +860,54 @@ textarea:focus {
   backdrop-filter: blur(3px);
   overscroll-behavior: contain;
 }
+.delete-dialog {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 520px;
+}
+.delete-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--risk-high-surface);
+  color: var(--danger);
+  font-family: Manrope, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+}
+.delete-dialog-kicker {
+  margin: 3px 0 -4px;
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.delete-dialog > p:not(.delete-dialog-kicker) {
+  margin: 0;
+  font-size: 17px;
+}
+.delete-dialog .delete-dialog-detail {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.delete-dialog-actions {
+  width: 100%;
+  margin-top: 8px;
+}
+.delete-confirm-button {
+  width: auto;
+  min-width: 150px;
+  background: var(--danger);
+  color: #fff;
+}
+.delete-confirm-button:hover {
+  background: #872d27;
+}
 .risk-pill {
   display: inline-flex;
   width: fit-content;

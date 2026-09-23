@@ -77,6 +77,9 @@ function AssignmentStatus({ assignment }: { assignment: Assignment }) {
   );
 }
 
+type DeletionTarget =
+  { kind: 'course'; name: string } | { kind: 'assignment'; id: string; name: string };
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
@@ -531,6 +534,7 @@ function CoursePage({ user }: { user: User }) {
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [deletionTarget, setDeletionTarget] = useState<DeletionTarget>();
   const [uploadAssignment, setUploadAssignment] = useState<Assignment>();
   const [analysisAssignment, setAnalysisAssignment] = useState<Assignment>();
   const course = useQuery({
@@ -559,6 +563,7 @@ function CoursePage({ user }: { user: User }) {
   const remove = useMutation({
     mutationFn: () => api<undefined>(`/courses/${courseId}`, { method: 'DELETE' }),
     onSuccess: async () => {
+      setDeletionTarget(undefined);
       await client.invalidateQueries({ queryKey: ['courses'] });
       void navigate('/courses');
     },
@@ -584,6 +589,7 @@ function CoursePage({ user }: { user: User }) {
     mutationFn: (assignmentId: string) =>
       api<undefined>(`/assignments/${assignmentId}`, { method: 'DELETE' }),
     onSuccess: async () => {
+      setDeletionTarget(undefined);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['course', courseId] }),
         client.invalidateQueries({ queryKey: ['courses'] }),
@@ -634,9 +640,7 @@ function CoursePage({ user }: { user: User }) {
         <div className="heading-actions">
           <button
             className="danger-button"
-            onClick={() => {
-              if (window.confirm('Delete this course and all its assignments?')) remove.mutate();
-            }}
+            onClick={() => setDeletionTarget({ kind: 'course', name: course.data.name })}
           >
             Delete course
           </button>
@@ -720,6 +724,32 @@ function CoursePage({ user }: { user: User }) {
           </form>
         </Modal>
       )}
+      {deletionTarget !== undefined && (
+        <DeleteConfirmationDialog
+          error={
+            deletionTarget.kind === 'course'
+              ? remove.isError
+                ? errorMessage(remove.error)
+                : undefined
+              : removeAssignment.isError
+                ? errorMessage(removeAssignment.error)
+                : undefined
+          }
+          isPending={
+            deletionTarget.kind === 'course' ? remove.isPending : removeAssignment.isPending
+          }
+          name={deletionTarget.name}
+          onCancel={() => setDeletionTarget(undefined)}
+          onConfirm={() => {
+            if (deletionTarget.kind === 'course') {
+              remove.mutate();
+              return;
+            }
+            removeAssignment.mutate(deletionTarget.id);
+          }}
+          type={deletionTarget.kind}
+        />
+      )}
       {uploadAssignment !== undefined && (
         <UploadDialog
           assignment={uploadAssignment}
@@ -801,15 +831,13 @@ function CoursePage({ user }: { user: User }) {
                   <button
                     className="danger-button compact"
                     disabled={removeAssignment.isPending}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Delete “${assignment.name}”, its uploaded ZIP, submissions, and analysis history?`,
-                        )
-                      ) {
-                        removeAssignment.mutate(assignment.id);
-                      }
-                    }}
+                    onClick={() =>
+                      setDeletionTarget({
+                        kind: 'assignment',
+                        id: assignment.id,
+                        name: assignment.name,
+                      })
+                    }
                   >
                     Delete
                   </button>
@@ -876,6 +904,60 @@ function Modal({
         {children}
       </section>
     </div>
+  );
+}
+
+function DeleteConfirmationDialog({
+  type,
+  name,
+  isPending,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  type: DeletionTarget['kind'];
+  name: string;
+  isPending: boolean;
+  error?: string | undefined;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const isCourse = type === 'course';
+  return (
+    <Modal title={`Delete ${isCourse ? 'course' : 'assignment'}`} onClose={onCancel}>
+      <div className="delete-dialog">
+        <div className="delete-dialog-icon" aria-hidden="true">
+          !
+        </div>
+        <p className="delete-dialog-kicker">This action cannot be undone</p>
+        <p>
+          Delete <strong>{name}</strong>?
+        </p>
+        <p className="delete-dialog-detail">
+          {isCourse
+            ? 'All assignments, uploaded ZIPs, student submissions, and analysis history in this course will be permanently removed.'
+            : 'Its uploaded ZIP, student submissions, results, and analysis history will be permanently removed.'}
+        </p>
+        {error !== undefined && <div className="error">{error}</div>}
+        <div className="modal-actions delete-dialog-actions">
+          <button
+            className="secondary-button"
+            disabled={isPending}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            className="danger-button delete-confirm-button"
+            disabled={isPending}
+            onClick={onConfirm}
+          >
+            {isPending ? 'Deleting…' : `Delete ${isCourse ? 'course' : 'assignment'}`}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
