@@ -9,6 +9,7 @@ import {
 
 const fixture: ReportData = {
   runId: 'run-1',
+  course: 'Algorithms 101',
   assignment: 'Functions lab',
   status: 'COMPLETED',
   runCreatedAt: '2026-09-23T10:00:00.000Z',

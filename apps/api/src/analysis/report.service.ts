@@ -23,6 +23,7 @@ interface ReportPair {
 
 export interface ReportData {
   runId: string;
+  course: string;
   assignment: string;
   status: string;
   runCreatedAt: string;
@@ -55,7 +56,7 @@ export class ReportService {
     const run = await this.prisma.client.analysisRun.findFirst({
       where: { id: runId, assignment: { course: { members: { some: { userId } } } } },
       include: {
-        assignment: { select: { name: true } },
+        assignment: { select: { name: true, course: { select: { name: true } } } },
         algorithmConfigurations: { select: { algorithm: true, algorithmVersion: true } },
         results: {
           orderBy: { overallScore: 'desc' },
@@ -78,6 +79,7 @@ export class ReportService {
     if (run === null) throw new NotFoundException('Analysis run was not found.');
     return {
       runId: run.id,
+      course: run.assignment.course.name,
       assignment: run.assignment.name,
       status: run.status,
       runCreatedAt: run.createdAt.toISOString(),
@@ -141,10 +143,12 @@ export function renderCsvReport(data: ReportData): string {
 }
 
 export function renderHtmlReport(data: ReportData): string {
+  const highRiskCount = data.pairs.filter((pair) => pair.score >= 0.8).length;
+  const reviewedCount = data.pairs.filter((pair) => pair.reviewLabel !== null).length;
   const rows = data.pairs
     .map(
       (pair) =>
-        `<tr><td>${escape(pair.left)}</td><td>${escape(pair.right)}</td><td>${percent(pair.score)}</td><td>${risk(pair.score)}</td><td>${escape(pair.reviewLabel ?? 'Not reviewed')}</td><td>${String(pair.fragments.length)}</td></tr>`,
+        `<tr><td><strong>${escape(pair.left)}</strong></td><td><strong>${escape(pair.right)}</strong></td><td><span class="score">${percent(pair.score)}</span></td><td><span class="risk ${riskClass(pair.score)}">${risk(pair.score)}</span></td><td>${escape(pair.reviewLabel ?? 'Not reviewed')}</td><td>${String(pair.fragments.length)}</td></tr>`,
     )
     .join('');
   const provenance = {
@@ -154,39 +158,195 @@ export function renderHtmlReport(data: ReportData): string {
     configuration: data.configuration,
     algorithmVersions: data.algorithmVersions,
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Similarity report</title><style>body{font:15px system-ui,sans-serif;color:#16201c;margin:40px;line-height:1.45}h1{margin-bottom:4px}p{color:#66706a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:10px;border-bottom:1px solid #d9ddd7;text-align:left}th{color:#31594c}code{font-size:12px}</style></head><body><h1>Similarity report</h1><p>Assignment: <strong>${escape(data.assignment)}</strong><br>Run: <code>${escape(data.runId)}</code><br>Status: ${escape(data.status)}<br>Pairs: ${String(data.pairs.length)}</p><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows}</tbody></table><h2>Provenance</h2><pre>${escape(JSON.stringify(provenance, null, 2))}</pre></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antiplagitarism — ${escape(data.assignment)}</title><style>
+    :root{color:#14251e;background:#f4f6f1;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;line-height:1.45}.report{max-width:1120px;margin:0 auto;padding:34px 28px 72px}.brand{display:flex;align-items:center;gap:10px;color:#173f35;font-weight:800;letter-spacing:-.02em}.brand-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:8px 3px 8px 3px;background:#173f35;color:#d6ff62}.hero{position:relative;overflow:hidden;margin:30px 0 24px;padding:52px;border-radius:24px;background:#173f35;color:#fff}.hero:before,.hero:after{position:absolute;content:"";border:42px solid #d6ff62;border-radius:50%;opacity:.95}.hero:before{width:220px;height:220px;right:-112px;top:-145px}.hero:after{width:350px;height:350px;right:-195px;bottom:-260px;border-width:52px}.eyebrow{position:relative;margin:0 0 15px;color:#d6ff62;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.hero h1{position:relative;max-width:660px;margin:0;font-size:clamp(34px,5vw,62px);line-height:1;letter-spacing:-.06em}.hero p{position:relative;max-width:610px;margin:20px 0 0;color:#dce8e0;font-size:16px}.meta{position:relative;display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}.meta span{padding:7px 10px;border:1px solid rgb(255 255 255 / 24%);border-radius:999px;background:rgb(255 255 255 / 8%);font-size:12px;font-weight:700}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 36px}.stat{padding:20px;border:1px solid #d8ded8;border-radius:15px;background:#fff}.stat strong{display:block;font-size:30px;letter-spacing:-.05em}.stat span{color:#65736b;font-size:13px;font-weight:700}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 12px}.section-heading h2{margin:0;font-size:24px;letter-spacing:-.04em}.section-heading p{margin:4px 0 0;color:#65736b;font-size:14px}table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d8ded8;border-radius:15px;overflow:hidden;background:#fff}th,td{padding:14px 15px;border-bottom:1px solid #e4e8e4;text-align:left;font-size:13px;vertical-align:middle}th{background:#edf2ed;color:#34574a;font-size:11px;letter-spacing:.06em;text-transform:uppercase}tr:last-child td{border-bottom:0}.score{font-weight:800;font-variant-numeric:tabular-nums}.risk{display:inline-block;padding:5px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}.risk-low{background:#e9f4ec;color:#28613e}.risk-review{background:#fff2cf;color:#806113}.risk-high{background:#fde8e5;color:#96352d}.provenance{margin-top:32px;padding:20px;border-radius:15px;background:#e9efea;color:#405149}.provenance h2{margin:0 0 8px;font-size:16px}.provenance p{margin:0 0 12px;font-size:13px}.provenance pre{overflow:auto;margin:0;padding:14px;border-radius:9px;background:#173f35;color:#dce8e0;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.footer{margin-top:30px;color:#65736b;font-size:12px}@media print{.report{max-width:none;padding:18mm 14mm}.hero{break-inside:avoid}.stat,table,.provenance{break-inside:avoid}thead{display:table-header-group}}@media(max-width:700px){.report{padding:22px 16px}.hero{padding:34px 26px}.stats{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}table{display:block;overflow-x:auto}}
+    </style></head><body><main class="report"><div class="brand"><span class="brand-mark">A</span> Antiplagitarism</div><section class="hero"><p class="eyebrow">Source-code similarity report</p><h1>${escape(data.assignment)}</h1><p>${escape(data.course)} · Prepared for academic review. Similarity scores are evidence signals, not a verdict.</p><div class="meta"><span>${escape(data.status.replaceAll('_', ' '))}</span><span>Generated ${formatReportDate(data.generatedAt)}</span></div></section><section class="stats"><article class="stat"><strong>${String(data.pairs.length)}</strong><span>Compared pairs</span></article><article class="stat"><strong>${String(highRiskCount)}</strong><span>High-similarity pairs</span></article><article class="stat"><strong>${String(reviewedCount)}</strong><span>Reviewed pairs</span></article></section><section><div class="section-heading"><div><h2>Ranked comparison results</h2><p>Ordered by the combined similarity signal.</p></div></div><table><thead><tr><th>Student A</th><th>Student B</th><th>Overall score</th><th>Risk</th><th>Review</th><th>Evidence fragments</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No pair results were produced for this analysis.</td></tr>'}</tbody></table></section><section class="provenance"><h2>Technical provenance</h2><p>Configuration and algorithm versions used for this report.</p><pre>${escape(JSON.stringify(provenance, null, 2))}</pre></section><footer class="footer">Generated by Antiplagitarism · Keep this report with the assignment review record.</footer></main></body></html>`;
 }
 
 export async function renderPdfReport(data: ReportData): Promise<Buffer> {
-  const document = new PDFDocument({ margin: 48, size: 'A4' });
+  const document = new PDFDocument({ margin: 54, size: 'A4', bufferPages: true });
   const chunks: Buffer[] = [];
   document.on('data', (chunk: Buffer) => chunks.push(chunk));
   const completed = new Promise<Buffer>((resolve, reject) => {
     document.on('end', () => resolve(Buffer.concat(chunks)));
     document.on('error', reject);
   });
-  document.fontSize(22).fillColor('#173f35').text('Similarity report');
-  document.moveDown(0.4).fontSize(11).fillColor('#16201c').text(`Assignment: ${data.assignment}`);
-  document.text(`Run: ${data.runId}`);
-  document.text(`Run created: ${data.runCreatedAt}`);
-  document.text(`Report generated: ${data.generatedAt}`);
-  document.text(`Status: ${data.status} - Pairs: ${String(data.pairs.length)}`);
-  document.moveDown().fontSize(14).fillColor('#173f35').text('Highest-scoring pairs');
-  document.moveDown(0.4).fontSize(10).fillColor('#16201c');
-  for (const pair of data.pairs.slice(0, 30)) {
-    document.text(
-      `${pair.left} vs ${pair.right} - ${percent(pair.score)} - ${risk(pair.score)} - ${pair.reviewLabel ?? 'Not reviewed'} - ${String(pair.fragments.length)} evidence fragment(s)`,
-    );
-  }
-  document
-    .moveDown()
-    .fontSize(9)
-    .fillColor('#66706a')
-    .text(`Algorithm versions: ${JSON.stringify(data.algorithmVersions)}`)
-    .moveDown(0.4)
-    .text('Generated by Antiplagitarism. Scores are review signals, not a verdict.');
+  decoratePdfPage(document, false);
+  renderPdfCover(document, data);
+  document.addPage();
+  decoratePdfPage(document);
+  renderPdfResults(document, data);
+  renderPdfPageNumbers(document);
   document.end();
   return completed;
+}
+
+function renderPdfCover(document: PDFKit.PDFDocument, data: ReportData): void {
+  document.y = 162;
+  document
+    .font('Helvetica-Bold')
+    .fontSize(12)
+    .fillColor('#d6ff62')
+    .text('SOURCE-CODE SIMILARITY REPORT');
+  document.moveDown(1.2).fontSize(38).fillColor('#ffffff').text(data.assignment, { width: 385 });
+  document
+    .moveDown(0.7)
+    .font('Helvetica')
+    .fontSize(15)
+    .fillColor('#dce8e0')
+    .text(data.course, { width: 385 });
+  document
+    .moveDown(4.2)
+    .font('Helvetica-Bold')
+    .fontSize(12)
+    .fillColor('#d6ff62')
+    .text('PREPARED FOR ACADEMIC REVIEW');
+  document
+    .moveDown(0.5)
+    .font('Helvetica')
+    .fontSize(11)
+    .fillColor('#dce8e0')
+    .text(
+      'Similarity scores are review signals, not a verdict. Use the evidence fragments in the workspace before reaching a conclusion.',
+      { width: 380, lineGap: 4 },
+    );
+  document
+    .moveDown(1.8)
+    .font('Helvetica-Bold')
+    .fontSize(11)
+    .fillColor('#ffffff')
+    .text(`${String(data.pairs.length)} compared pairs`);
+  document
+    .font('Helvetica')
+    .fontSize(10)
+    .fillColor('#b9d1c3')
+    .text(`Generated ${formatReportDate(data.generatedAt)}`);
+}
+
+function renderPdfResults(document: PDFKit.PDFDocument, data: ReportData): void {
+  let pageStart = true;
+  const startPage = () => {
+    document.y = 95;
+    document
+      .font('Helvetica-Bold')
+      .fontSize(21)
+      .fillColor('#173f35')
+      .text('Ranked comparison results');
+    document
+      .moveDown(0.25)
+      .font('Helvetica')
+      .fontSize(10)
+      .fillColor('#66706a')
+      .text(`${data.course} · ${data.assignment} · ${String(data.pairs.length)} pairs`);
+    document.moveDown(1.1);
+  };
+  startPage();
+  for (const pair of data.pairs) {
+    const height = 71;
+    if (!pageStart && document.y + height > 742) {
+      document.addPage();
+      decoratePdfPage(document);
+      startPage();
+    }
+    pageStart = false;
+    const top = document.y;
+    document
+      .save()
+      .roundedRect(54, top, 487, height - 7, 8)
+      .fill('#f3f6f2')
+      .restore();
+    document
+      .font('Helvetica-Bold')
+      .fontSize(11)
+      .fillColor('#173f35')
+      .text(`${pair.left} vs ${pair.right}`, 69, top + 13, { width: 300, ellipsis: true });
+    document
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor('#66706a')
+      .text(
+        `${risk(pair.score)} · ${pair.reviewLabel ?? 'Not reviewed'} · ${String(pair.fragments.length)} evidence fragment${pair.fragments.length === 1 ? '' : 's'}`,
+        69,
+        top + 33,
+        { width: 345, ellipsis: true },
+      );
+    document
+      .save()
+      .roundedRect(423, top + 14, 99, 29, 14)
+      .fill(riskColor(pair.score))
+      .restore();
+    document
+      .font('Helvetica-Bold')
+      .fontSize(12)
+      .fillColor(riskTextColor(pair.score))
+      .text(percent(pair.score), 423, top + 22, { width: 99, align: 'center' });
+    document.y = top + height;
+  }
+  document
+    .moveDown(0.9)
+    .font('Helvetica-Bold')
+    .fontSize(12)
+    .fillColor('#173f35')
+    .text('Report context');
+  document
+    .moveDown(0.35)
+    .font('Helvetica')
+    .fontSize(9)
+    .fillColor('#66706a')
+    .text(`Algorithms: ${Object.keys(data.algorithmVersions).join(', ') || 'Not available'}`, {
+      width: 470,
+      lineGap: 3,
+    });
+  document
+    .moveDown(0.35)
+    .text('Generated by Antiplagitarism. Keep this report with the assignment review record.', {
+      width: 470,
+    });
+}
+
+function decoratePdfPage(document: PDFKit.PDFDocument, showContentSurface = true): void {
+  const { width, height } = document.page;
+  document.save();
+  document.rect(0, 0, width, height).fill('#173f35');
+  document
+    .circle(width + 52, -45, 165)
+    .lineWidth(31)
+    .strokeColor('#d6ff62')
+    .stroke();
+  document
+    .circle(width + 110, height - 62, 145)
+    .lineWidth(26)
+    .strokeColor('#b9e5c9')
+    .stroke();
+  document.font('Helvetica-Bold').fontSize(10).fillColor('#ffffff').text('ANTIPLAGITARISM', 54, 44);
+  document
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor('#b9d1c3')
+    .text('Source-code similarity workspace', 54, 58);
+  document.restore();
+  if (showContentSurface) {
+    document
+      .save()
+      .rect(39, 82, width - 78, height - 134)
+      .fill('#ffffff')
+      .restore();
+  }
+}
+
+function renderPdfPageNumbers(document: PDFKit.PDFDocument): void {
+  const range = document.bufferedPageRange();
+  for (let page = range.start; page < range.start + range.count; page += 1) {
+    document.switchToPage(page);
+    document
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor('#b9d1c3')
+      .text(`Antiplagitarism · Page ${String(page + 1)} of ${String(range.count)}`, 54, 760, {
+        width: 487,
+        align: 'center',
+      });
+  }
 }
 
 function risk(score: number): string {
@@ -195,8 +355,38 @@ function risk(score: number): string {
   return 'Low similarity';
 }
 
+function riskClass(score: number): string {
+  if (score >= 0.8) return 'risk-high';
+  if (score >= 0.5) return 'risk-review';
+  return 'risk-low';
+}
+
+function riskColor(score: number): string {
+  if (score >= 0.8) return '#fde8e5';
+  if (score >= 0.5) return '#fff2cf';
+  return '#e9f4ec';
+}
+
+function riskTextColor(score: number): string {
+  if (score >= 0.8) return '#96352d';
+  if (score >= 0.5) return '#806113';
+  return '#28613e';
+}
+
 function percent(score: number): string {
   return new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 0 }).format(score);
+}
+
+function formatReportDate(value: string): string {
+  return new Intl.DateTimeFormat('en', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  }).format(new Date(value));
 }
 
 function csvCell(value: string): string {

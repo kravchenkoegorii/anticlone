@@ -383,6 +383,11 @@ function RunPage({ user }: { user: User }) {
               <h2>Pair results</h2>
               <p>Explore the pair list or similarity matrix.</p>
             </div>
+            <div className="report-links" aria-label="Export full analysis report">
+              <a href={`/v1/analysis-runs/${run.data.id}/export/csv`}>CSV</a>
+              <a href={`/v1/analysis-runs/${run.data.id}/export/html`}>HTML</a>
+              <a href={`/v1/analysis-runs/${run.data.id}/export/pdf`}>PDF</a>
+            </div>
           </div>
           <ResultsWorkspace results={run.data.results} />
         </section>

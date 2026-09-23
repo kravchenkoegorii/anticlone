@@ -533,7 +533,7 @@ textarea:focus {
 .course-card {
   display: flex;
   flex-direction: column;
-  min-height: 300px;
+  min-height: 0;
   padding: 26px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -583,8 +583,8 @@ textarea:focus {
 .course-card dl {
   display: flex;
   gap: 28px;
-  margin-top: auto;
-  padding: 24px 0 18px;
+  margin-top: 22px;
+  padding: 0 0 18px;
 }
 .course-card dl div {
   display: flex;
@@ -646,7 +646,7 @@ textarea:focus {
 }
 .course-heading {
   align-items: flex-end;
-  margin-bottom: 52px;
+  margin-bottom: 26px;
 }
 .heading-actions {
   display: flex;
