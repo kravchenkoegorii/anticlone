@@ -667,7 +667,11 @@ function CoursePage({ user }: { user: User }) {
                             ? 'Archive needs attention'
                             : 'Ready for upload'}
                   </span>
-                  <button onClick={() => setUploadAssignment(assignment)}>Upload ZIP</button>
+                  <button onClick={() => setUploadAssignment(assignment)}>
+                    {assignment.submissionCount !== undefined && assignment.submissionCount > 0
+                      ? 'Upload another ZIP'
+                      : 'Upload ZIP'}
+                  </button>
                   <button
                     className="primary-button compact"
                     onClick={() => setAnalysisAssignment(assignment)}
