@@ -47,7 +47,7 @@ function analysisRunPath(runId: string, courseId?: string): string {
 function assignmentStatus(assignment: Assignment): { label: string; completed: boolean } {
   const latest = assignment.latestAnalysis;
   if (latest?.status === 'COMPLETED' || latest?.status === 'PARTIALLY_COMPLETED') {
-    return { label: 'Analysis complete', completed: true };
+    return { label: 'Completed', completed: true };
   }
   if (latest?.status === 'RUNNING' || latest?.status === 'QUEUED') {
     return { label: 'Analysis in progress', completed: false };
@@ -261,7 +261,7 @@ function OverviewPage({ user }: { user: User }) {
   });
   return (
     <Shell user={user}>
-      <div className="page-heading">
+      <div className="page-heading run-heading">
         <div>
           <p className="kicker">Overview</p>
           <h1>Recent analysis runs</h1>

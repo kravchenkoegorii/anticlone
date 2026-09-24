@@ -255,7 +255,7 @@ export function AnalysisDialog({
             {run.status === 'COMPLETED' && (
               <div className="analysis-complete">
                 <div>
-                  <h3>Analysis complete</h3>
+                  <h3>Completed</h3>
                   <p>Open the full workspace to review pairs, highlighted code, and the matrix.</p>
                 </div>
                 <div className="analysis-complete-actions">
