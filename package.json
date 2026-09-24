@@ -35,6 +35,7 @@
     "corpus:generate": "node benchmarks/scripts/generate-corpus.mjs",
     "benchmark:datasets": "node benchmarks/scripts/generate-performance-datasets.mjs",
     "dataset:realistic": "node benchmarks/scripts/generate-realistic-upload-dataset.mjs",
+    "dataset:multilang": "pnpm dataset:realistic && node benchmarks/scripts/generate-multilanguage-upload-datasets.mjs",
     "experiment:prepare": "pnpm corpus:generate && node benchmarks/scripts/run-experiment.mjs"
   },
   "devDependencies": {

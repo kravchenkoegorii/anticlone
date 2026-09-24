@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { api, type AnalysisRun, type Assignment } from './api.js';
@@ -28,6 +28,7 @@ export function AnalysisDialog({
   assignment: Assignment;
   onClose: () => void;
 }) {
+  const dialog = useRef<HTMLElement>(null);
   const [representation, setRepresentation] = useState('tokens');
   const [scope, setScope] = useState('project');
   const [candidateStrategy, setCandidateStrategy] = useState('all-pairs');
@@ -81,6 +82,18 @@ export function AnalysisDialog({
     return () => window.clearInterval(timer);
   }, [runStatus]);
 
+  useEffect(() => {
+    dialog.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
   async function start() {
     setBusy(true);
     setError(undefined);
@@ -111,10 +124,15 @@ export function AnalysisDialog({
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
+        ref={dialog}
         className="modal analysis-modal"
         role="dialog"
         aria-modal="true"
         aria-label={`Analyze ${assignment.name}`}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header">

@@ -695,13 +695,34 @@ function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLElement>(null);
+  useEffect(() => {
+    dialog.current?.focus();
+  }, []);
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
   function close(event: SyntheticEvent): void {
     event.stopPropagation();
     onClose();
   }
   return (
     <div className="modal-backdrop" role="presentation">
-      <section className="modal upload-modal" role="dialog" aria-modal="true" aria-label={title}>
+      <section
+        ref={dialog}
+        className="modal upload-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
         <div className="modal-header">
           <h2>{title}</h2>
           <button className="close-button" aria-label="Close" onClick={close}>

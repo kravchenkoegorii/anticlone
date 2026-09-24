@@ -210,6 +210,7 @@ textarea {
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 a {
   color: inherit;
@@ -469,6 +470,26 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 20px;
+}
+.skip-link {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #16201c;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transform: translateY(-180%);
+  transition: transform 0.18s ease;
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid rgb(96 157 123 / 42%);
+  outline-offset: 3px;
 }
 .theme-toggle {
   position: relative;
@@ -753,6 +774,10 @@ textarea:focus {
   padding: 21px 23px;
   border-bottom: 1px solid #e5e8e5;
 }
+.assignment-row > div:nth-child(2),
+.overview-run > div:first-child {
+  min-width: 0;
+}
 .assignment-row:last-child {
   border-bottom: 0;
 }
@@ -818,12 +843,18 @@ textarea:focus {
   gap: 0;
 }
 .assignment-row h3 {
+  overflow: hidden;
   margin-bottom: 5px;
   font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .assignment-row p {
+  overflow: hidden;
   color: var(--muted);
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .language-badge,
 .status-pill {
@@ -1915,6 +1946,17 @@ textarea:focus {
 @keyframes shimmer {
   to {
     background-position-x: -220%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

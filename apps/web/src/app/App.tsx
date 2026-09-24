@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SyntheticEvent, useEffect, useState } from 'react';
+import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 
 import {
@@ -223,6 +223,9 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   });
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="app-header">
         <Link className="brand" to="/courses">
           <span className="brand-mark">A</span> Antiplagitarism
@@ -245,7 +248,9 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           </button>
         </nav>
       </header>
-      <main className="workspace">{children}</main>
+      <main className="workspace" id="main-content">
+        {children}
+      </main>
     </div>
   );
 }
@@ -882,13 +887,29 @@ function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLElement>(null);
+  useEffect(() => {
+    dialog.current?.focus();
+  }, []);
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
+        ref={dialog}
         className="modal"
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header">
@@ -994,6 +1015,7 @@ function CardSkeletons() {
   return (
     <div
       className="course-grid course-skeleton-grid"
+      aria-busy="true"
       aria-label="Loading courses"
       aria-live="polite"
     >
@@ -1018,7 +1040,12 @@ function CourseCardSkeleton() {
 
 function CourseDetailSkeleton() {
   return (
-    <div aria-label="Loading course assignments" aria-live="polite" className="detail-skeleton">
+    <div
+      aria-busy="true"
+      aria-label="Loading course assignments"
+      aria-live="polite"
+      className="detail-skeleton"
+    >
       <div className="detail-skeleton-heading">
         <span className="skeleton skeleton-line skeleton-back-link" />
         <span className="skeleton skeleton-line skeleton-kicker" />
@@ -1037,6 +1064,7 @@ function CourseDetailSkeleton() {
 function OverviewSkeleton() {
   return (
     <div
+      aria-busy="true"
       aria-label="Loading analysis runs"
       aria-live="polite"
       className="overview-list overview-list-skeleton"
@@ -1065,7 +1093,12 @@ function OverviewRowSkeleton() {
 
 function RunPageSkeleton() {
   return (
-    <div aria-label="Loading analysis run" aria-live="polite" className="detail-skeleton">
+    <div
+      aria-busy="true"
+      aria-label="Loading analysis run"
+      aria-live="polite"
+      className="detail-skeleton"
+    >
       <div className="detail-skeleton-heading">
         <span className="skeleton skeleton-line skeleton-back-link" />
         <span className="skeleton skeleton-line skeleton-kicker" />
