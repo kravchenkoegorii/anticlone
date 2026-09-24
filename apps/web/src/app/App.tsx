@@ -230,19 +230,15 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <nav>
           <Link to="/overview">Overview</Link>
           <Link to="/courses">Courses</Link>
-          <button
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="theme-button"
-            onClick={() => {
+          <ThemeToggle
+            isDark={theme === 'dark'}
+            onToggle={() => {
               const next = theme === 'dark' ? 'light' : 'dark';
               document.documentElement.dataset.theme = next;
               window.localStorage.setItem('theme', next);
               setTheme(next);
             }}
-            type="button"
-          >
-            {theme === 'dark' ? 'Light' : 'Dark'}
-          </button>
+          />
           <span className="user-chip">{user.displayName.slice(0, 1).toUpperCase()}</span>
           <button className="text-button" onClick={() => logout.mutate()}>
             Sign out
@@ -272,7 +268,7 @@ function OverviewPage({ user }: { user: User }) {
         </Link>
       </div>
       {overview.isPending ? (
-        <CardSkeletons />
+        <OverviewSkeleton />
       ) : overview.isError ? (
         <State title="Overview could not be loaded" detail={errorMessage(overview.error)} />
       ) : overview.data.length === 0 ? (
@@ -356,7 +352,7 @@ function RunPage({ user }: { user: User }) {
   if (run.isPending)
     return (
       <Shell user={user}>
-        <CardSkeletons />
+        <RunPageSkeleton />
       </Shell>
     );
   if (run.isError) {
@@ -371,7 +367,7 @@ function RunPage({ user }: { user: User }) {
       <Link className="back-link" to={backTo}>
         {backLabel}
       </Link>
-      <div className="page-heading">
+      <div className="page-heading run-heading">
         <div>
           <p className="kicker">Analysis run</p>
           <h1>Run results</h1>
@@ -601,7 +597,7 @@ function CoursePage({ user }: { user: User }) {
   if (course.isPending)
     return (
       <Shell user={user}>
-        <CardSkeletons />
+        <CourseDetailSkeleton />
       </Shell>
     );
   if (course.error instanceof ApiError && course.error.status === 404) {
@@ -972,12 +968,137 @@ function State({ title, detail, action }: { title: string; detail: string; actio
   );
 }
 
+function ThemeToggle({ isDark, onToggle }: { isDark: boolean; onToggle: () => void }) {
+  return (
+    <button
+      aria-checked={isDark}
+      aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+      className="theme-toggle"
+      onClick={onToggle}
+      role="switch"
+      title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+      type="button"
+    >
+      <span aria-hidden="true" className="theme-toggle-icon theme-toggle-sun">
+        ☀
+      </span>
+      <span aria-hidden="true" className="theme-toggle-icon theme-toggle-moon">
+        ☾
+      </span>
+      <span aria-hidden="true" className="theme-toggle-thumb" />
+    </button>
+  );
+}
+
 function CardSkeletons() {
   return (
-    <div className="course-grid" aria-label="Loading">
-      <div className="skeleton" />
-      <div className="skeleton" />
-      <div className="skeleton" />
+    <div
+      className="course-grid course-skeleton-grid"
+      aria-label="Loading courses"
+      aria-live="polite"
+    >
+      <CourseCardSkeleton />
+      <CourseCardSkeleton />
+      <CourseCardSkeleton />
+    </div>
+  );
+}
+
+function CourseCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="course-card-skeleton">
+      <span className="skeleton skeleton-icon" />
+      <span className="skeleton skeleton-line skeleton-course-title" />
+      <span className="skeleton skeleton-line skeleton-course-description" />
+      <span className="skeleton skeleton-line skeleton-course-stat" />
+      <span className="skeleton skeleton-line skeleton-course-link" />
+    </div>
+  );
+}
+
+function CourseDetailSkeleton() {
+  return (
+    <div aria-label="Loading course assignments" aria-live="polite" className="detail-skeleton">
+      <div className="detail-skeleton-heading">
+        <span className="skeleton skeleton-line skeleton-back-link" />
+        <span className="skeleton skeleton-line skeleton-kicker" />
+        <span className="skeleton skeleton-line skeleton-page-title" />
+        <span className="skeleton skeleton-line skeleton-page-description" />
+      </div>
+      <div className="assignment-list assignment-list-skeleton" aria-hidden="true">
+        <AssignmentRowSkeleton />
+        <AssignmentRowSkeleton />
+        <AssignmentRowSkeleton />
+      </div>
+    </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div
+      aria-label="Loading analysis runs"
+      aria-live="polite"
+      className="overview-list overview-list-skeleton"
+    >
+      <OverviewRowSkeleton />
+      <OverviewRowSkeleton />
+      <OverviewRowSkeleton />
+      <OverviewRowSkeleton />
+    </div>
+  );
+}
+
+function OverviewRowSkeleton() {
+  return (
+    <div aria-hidden="true" className="overview-run overview-run-skeleton">
+      <div className="overview-skeleton-copy">
+        <span className="skeleton skeleton-line skeleton-kicker" />
+        <span className="skeleton skeleton-line skeleton-overview-title" />
+        <span className="skeleton skeleton-line skeleton-overview-date" />
+      </div>
+      <span className="skeleton skeleton-badge" />
+      <span className="skeleton skeleton-overview-link" />
+    </div>
+  );
+}
+
+function RunPageSkeleton() {
+  return (
+    <div aria-label="Loading analysis run" aria-live="polite" className="detail-skeleton">
+      <div className="detail-skeleton-heading">
+        <span className="skeleton skeleton-line skeleton-back-link" />
+        <span className="skeleton skeleton-line skeleton-kicker" />
+        <span className="skeleton skeleton-line skeleton-page-title" />
+      </div>
+      <div className="run-jobs-list run-jobs-list-skeleton" aria-hidden="true">
+        <RunJobSkeleton />
+        <RunJobSkeleton />
+        <RunJobSkeleton />
+      </div>
+    </div>
+  );
+}
+
+function RunJobSkeleton() {
+  return (
+    <div className="run-job-skeleton">
+      <span className="skeleton skeleton-badge" />
+      <span className="skeleton skeleton-line skeleton-job-title" />
+      <span className="skeleton skeleton-button" />
+    </div>
+  );
+}
+
+function AssignmentRowSkeleton() {
+  return (
+    <div className="assignment-row assignment-row-skeleton">
+      <span className="skeleton skeleton-badge" />
+      <div>
+        <span className="skeleton skeleton-line skeleton-assignment-title" />
+        <span className="skeleton skeleton-line skeleton-assignment-detail" />
+      </div>
+      <span className="skeleton skeleton-button" />
     </div>
   );
 }
