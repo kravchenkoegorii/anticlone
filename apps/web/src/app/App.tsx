@@ -15,6 +15,7 @@ import {
 import { UploadDialog } from './UploadDialog.js';
 import { AnalysisDialog } from './AnalysisDialog.js';
 import { ResultsWorkspace } from './ResultsWorkspace.js';
+import { algorithmLabel } from './similarity.js';
 
 const languages: { value: ProgrammingLanguage; label: string }[] = [
   { value: 'JAVASCRIPT', label: 'JavaScript' },
@@ -123,7 +124,7 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     <main className="auth-layout">
       <section className="auth-intro">
         <Link className="brand brand-light" to="/">
-          Antiplagitarism
+          AntiClone
         </Link>
         <div>
           <p className="eyebrow light">Source-code similarity workspace</p>
@@ -228,7 +229,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
       </a>
       <header className="app-header">
         <Link className="brand" to="/courses">
-          <span className="brand-mark">A</span> Antiplagitarism
+          <span className="brand-mark">A</span> AntiClone
         </Link>
         <nav>
           <Link to="/overview">Overview</Link>
@@ -403,11 +404,13 @@ function RunPage({ user }: { user: User }) {
         <div className="run-jobs-list">
           {run.data.jobs.map((job) => (
             <article key={job.id}>
-              <strong>{job.algorithm.replaceAll('_', ' ')}</strong>
+              <strong>{algorithmLabel(job.algorithm)}</strong>
               <span>{job.status}</span>
               <small>
                 Attempt {job.attempt}
                 {job.durationMs === null ? '' : ` · ${String(job.durationMs)} ms`}
+                {(job.truncatedPairs ?? 0) > 0 &&
+                  ` · ${String(job.truncatedPairs)} pairs used prefixes`}
               </small>
             </article>
           ))}

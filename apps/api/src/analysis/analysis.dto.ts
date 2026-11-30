@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateAnalysisRunDto {
   @IsOptional()
@@ -12,6 +12,24 @@ export class CreateAnalysisRunDto {
   @IsOptional()
   @IsIn(['all-pairs', 'inverted-fingerprints', 'minhash-lsh'])
   candidateStrategy?: 'all-pairs' | 'inverted-fingerprints' | 'minhash-lsh';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  lcsMaxTokens?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  gstMaxTokens?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  treeEditMaxNodes?: number;
 }
 
 export class RetryAnalysisRunDto {

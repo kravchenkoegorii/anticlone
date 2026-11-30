@@ -9,7 +9,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )
 
-const analysisServiceName = "antiplagiarism.analysis.v1.AnalysisService"
+const analysisServiceName = "anticlone.analysis.v1.AnalysisService"
 
 func Check(ctx context.Context, target string) error {
 	connection, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))

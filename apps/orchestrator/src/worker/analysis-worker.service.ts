@@ -1,7 +1,7 @@
 import { hostname } from 'node:os';
 
-import { AnalysisStage, type AnalysisEvent } from '@antiplagiarism/contracts';
-import { AnalysisStatus, JobStatus, Prisma } from '@antiplagiarism/database';
+import { AnalysisStage, type AnalysisEvent } from '@anticlone/contracts';
+import { AnalysisStatus, JobStatus, Prisma } from '@anticlone/database';
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job as BullJob, Queue, UnrecoverableError, Worker } from 'bullmq';
@@ -295,6 +295,9 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
         objectKey,
         checksum: stored.checksum,
         comparisonCount: stored.artifact.comparisons.length,
+        truncatedPairs: stored.artifact.comparisons.filter(
+          (comparison) => comparison.truncated === true,
+        ).length,
       });
     });
     await this.refreshRunStatus(runId);
@@ -313,10 +316,10 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
     if (leftSubmissionId === undefined || rightSubmissionId === undefined) {
       throw new Error('Artifact references an unknown submission.');
     }
-    const [leftId, rightId] =
-      leftSubmissionId < rightSubmissionId
-        ? [leftSubmissionId, rightSubmissionId]
-        : [rightSubmissionId, leftSubmissionId];
+    const sameOrder = leftSubmissionId < rightSubmissionId;
+    const [leftId, rightId] = sameOrder
+      ? [leftSubmissionId, rightSubmissionId]
+      : [rightSubmissionId, leftSubmissionId];
     const result = await transaction.comparisonResult.upsert({
       where: {
         analysisRunId_leftSubmissionId_rightSubmissionId: {
@@ -360,27 +363,49 @@ export class AnalysisWorkerService implements OnModuleInit, OnModuleDestroy {
     });
     if (comparison.evidence.length > 0) {
       await transaction.matchedFragment.createMany({
-        data: comparison.evidence.map((evidence) => ({
-          comparisonResultId: result.id,
-          algorithm,
-          leftFilePath: evidence.leftPath,
-          rightFilePath: evidence.rightPath,
-          leftStartLine: evidence.startLine,
-          leftEndLine: evidence.endLine,
-          rightStartLine: evidence.rightStartLine ?? evidence.startLine,
-          rightEndLine: evidence.rightEndLine ?? evidence.endLine,
-          score: comparison.score,
-          evidence: {
-            representation: artifact.representation,
-            leftStartOffset: evidence.leftStartOffset,
-            leftEndOffset: evidence.leftEndOffset,
-            rightStartOffset: evidence.rightStartOffset,
-            rightEndOffset: evidence.rightEndOffset,
-            leftStartToken: evidence.leftStartToken,
-            rightStartToken: evidence.rightStartToken,
-            tokenLength: evidence.tokenLength,
-          },
-        })),
+        data: comparison.evidence.map((evidence) => {
+          const artifactLeft = {
+            path: evidence.leftPath,
+            startLine: evidence.startLine,
+            endLine: evidence.endLine,
+            startOffset: evidence.leftStartOffset,
+            endOffset: evidence.leftEndOffset,
+            startToken: evidence.leftStartToken,
+          };
+          const artifactRight = {
+            path: evidence.rightPath,
+            startLine: evidence.rightStartLine ?? evidence.startLine,
+            endLine: evidence.rightEndLine ?? evidence.endLine,
+            startOffset: evidence.rightStartOffset,
+            endOffset: evidence.rightEndOffset,
+            startToken: evidence.rightStartToken,
+          };
+          const [left, right] = sameOrder
+            ? [artifactLeft, artifactRight]
+            : [artifactRight, artifactLeft];
+          return {
+            comparisonResultId: result.id,
+            algorithm,
+            leftFilePath: left.path,
+            rightFilePath: right.path,
+            leftStartLine: left.startLine,
+            leftEndLine: left.endLine,
+            rightStartLine: right.startLine,
+            rightEndLine: right.endLine,
+            score: comparison.score,
+            evidence: {
+              kind: evidence.kind,
+              representation: artifact.representation,
+              leftStartOffset: left.startOffset,
+              leftEndOffset: left.endOffset,
+              rightStartOffset: right.startOffset,
+              rightEndOffset: right.endOffset,
+              leftStartToken: left.startToken,
+              rightStartToken: right.startToken,
+              tokenLength: evidence.tokenLength,
+            },
+          };
+        }),
       });
     }
     const persistedScores = await transaction.algorithmScore.findMany({

@@ -69,7 +69,9 @@ export class AnalysisController {
   @Post('assignments/:assignmentId/analysis-runs')
   @HttpCode(202)
   @UseGuards(CsrfGuard)
-  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @Throttle({
+    default: { limit: () => Number(process.env.ANALYSIS_RUNS_PER_HOUR ?? 10), ttl: 3_600_000 },
+  })
   create(
     @Req() request: AuthenticatedRequest,
     @Param('assignmentId') assignmentId: string,

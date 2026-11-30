@@ -8,7 +8,7 @@ import {
   ProgrammingLanguage,
   type AnalysisEvent,
   type CancelAnalysisResponse,
-} from '@antiplagiarism/contracts';
+} from '@anticlone/contracts';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import * as grpc from '@grpc/grpc-js';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
@@ -27,8 +27,8 @@ export interface AnalyzerRunRequest {
   resultObjectPrefix: string;
 }
 
-const runPath = '/antiplagiarism.analysis.v1.AnalysisService/RunAnalysis';
-const cancelPath = '/antiplagiarism.analysis.v1.AnalysisService/CancelAnalysis';
+const runPath = '/anticlone.analysis.v1.AnalysisService/RunAnalysis';
+const cancelPath = '/anticlone.analysis.v1.AnalysisService/CancelAnalysis';
 
 @Injectable()
 export class AnalyzerClientService implements OnModuleDestroy {

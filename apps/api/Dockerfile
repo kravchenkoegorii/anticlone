@@ -15,16 +15,16 @@ COPY packages/database/package.json packages/database/package.json
 COPY packages/domain/package.json packages/domain/package.json
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @antiplagiarism/api...
+    pnpm install --frozen-lockfile --filter @anticlone/api...
 
 FROM dependencies AS development
 
 COPY apps/api apps/api
 COPY packages/database packages/database
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
-    pnpm --filter @antiplagiarism/database build
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @anticlone/database generate && \
+    pnpm --filter @anticlone/database build
 
-CMD ["pnpm", "--filter", "@antiplagiarism/api", "dev"]
+CMD ["pnpm", "--filter", "@anticlone/api", "dev"]
 
 FROM dependencies AS migrations
 
@@ -36,9 +36,9 @@ FROM dependencies AS build
 
 COPY apps/api apps/api
 COPY packages/database packages/database
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @antiplagiarism/database generate && \
-    pnpm --filter @antiplagiarism/database build && \
-    pnpm --filter @antiplagiarism/api build
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @anticlone/database generate && \
+    pnpm --filter @anticlone/database build && \
+    pnpm --filter @anticlone/api build
 
 FROM node:24.16.0-alpine AS runtime
 

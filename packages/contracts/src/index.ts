@@ -1,1 +1,1 @@
-export * from './generated/antiplagiarism/analysis/v1/analysis_pb.js';
+export * from './generated/anticlone/analysis/v1/analysis_pb.js';

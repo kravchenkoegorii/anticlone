@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
-import { IngestionStatus, ProgrammingLanguage, UploadStatus } from '@antiplagiarism/database';
+import { IngestionStatus, ProgrammingLanguage, UploadStatus } from '@anticlone/database';
 import { ConfigService } from '@nestjs/config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import yazl from 'yazl';

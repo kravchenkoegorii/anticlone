@@ -9,8 +9,8 @@ import { jwtVerify, SignJWT } from 'jose';
 import type { AuthenticatedUser, SessionTokens } from './auth.types.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 
-const issuer = 'antiplagitarism-api';
-const audience = 'antiplagitarism-web';
+const issuer = 'anticlone-api';
+const audience = 'anticlone-web';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function publicUser(user: { id: string; email: string; displayName: string }): AuthenticatedUser {
@@ -158,7 +158,10 @@ export class AuthService {
 
   async verifyAccessToken(token: string): Promise<AuthenticatedUser> {
     try {
-      const { payload } = await jwtVerify(token, this.accessSecret, { issuer, audience });
+      const { payload } = await jwtVerify(token, this.accessSecret, {
+        issuer: [issuer, 'antiplagiarism-api', 'antiplagitarism-api'],
+        audience: [audience, 'antiplagiarism-web', 'antiplagitarism-web'],
+      });
       if (
         typeof payload.sub !== 'string' ||
         typeof payload.email !== 'string' ||

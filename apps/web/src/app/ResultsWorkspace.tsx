@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 
 import { api, type ComparisonResult } from './api.js';
 import { ComparisonWorkspace } from './ComparisonWorkspace.js';
-import { formatPercent, riskForScore } from './similarity.js';
+import { algorithmLabel, formatPercent, riskForScore } from './similarity.js';
 
 type EvidenceFragment = ComparisonResult['fragments'][number];
 
@@ -14,18 +14,13 @@ interface EvidenceGroup {
   algorithms: string[];
 }
 
-function algorithmLabel(algorithm: string): string {
-  return algorithm
-    .toLowerCase()
-    .split('_')
-    .map((word) => word[0]?.toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
 function groupEvidenceFragments(fragments: EvidenceFragment[]): EvidenceGroup[] {
   const groups = new Map<string, EvidenceGroup>();
   for (const fragment of fragments) {
+    const kind = fragment.evidence?.kind;
+    if (kind !== 'shared-source-lines' && kind !== 'gst-tile') continue;
     const key = [
+      kind,
       fragment.leftFilePath,
       fragment.leftStartLine,
       fragment.leftEndLine,
@@ -66,7 +61,8 @@ export function ResultsWorkspace({ results }: { results: ComparisonResult[] }) {
   const selected =
     selectedId === undefined ? undefined : results.find((result) => result.id === selectedId);
   const selectedFragment = selected?.fragments.find(
-    (fragment) => fragment.id === searchParams.get('match'),
+    (fragment) =>
+      fragment.id === searchParams.get('match') && fragment.evidence?.kind !== undefined,
   );
 
   function updateContext(changes: Record<string, string | undefined>) {
@@ -248,10 +244,6 @@ function VirtualPairResults({
           const reviewedResult = { ...result, ...current };
           const risk = riskForScore(result.overallScore);
           const evidenceGroups = groupEvidenceFragments(result.fragments);
-          const confirmationCount = evidenceGroups.reduce(
-            (total, group) => total + group.algorithms.length,
-            0,
-          );
           return (
             <div
               data-index={row.index}
@@ -270,10 +262,7 @@ function VirtualPairResults({
                     <strong>
                       {result.leftSubmission.studentName} ↔ {result.rightSubmission.studentName}
                     </strong>
-                    <small>
-                      {evidenceGroups.length} distinct match(es) · {confirmationCount} method
-                      confirmation(s)
-                    </small>
+                    <small>{evidenceGroups.length} source fragment(s)</small>
                   </span>
                   <span className={`risk-pill risk-${risk.level}`}>
                     {formatPercent(result.overallScore)} · {risk.label}
@@ -287,6 +276,7 @@ function VirtualPairResults({
                       onSave={(label, comment) => onSave(result, label, comment)}
                       onSelectFragment={onSelectFragment}
                       result={reviewedResult}
+                      activeFragmentId={selectedFragment?.id}
                     />
                     <ComparisonWorkspace
                       key={selectedFragment?.id ?? 'no-fragment'}
@@ -312,12 +302,14 @@ function PairDetails({
   isSaving,
   error,
   onSelectFragment,
+  activeFragmentId,
 }: {
   result: ComparisonResult;
   onSave: (label: string, comment: string) => void;
   isSaving: boolean;
   error?: string | undefined;
   onSelectFragment: (fragment: ComparisonResult['fragments'][number]) => void;
+  activeFragmentId: string | undefined;
 }) {
   const evidenceGroups = groupEvidenceFragments(result.fragments);
   return (
@@ -325,22 +317,30 @@ function PairDetails({
       <dl className="algorithm-scores" aria-label="Algorithm score breakdown">
         {Object.entries(result.algorithmScores).map(([algorithm, score]) => (
           <div key={algorithm}>
-            <dt>{algorithm.replaceAll('_', ' ')}</dt>
+            <dt>{algorithmLabel(algorithm)}</dt>
             <dd>{formatPercent(score)}</dd>
           </div>
         ))}
       </dl>
-      {result.fragments.length === 0 ? (
-        <p>No exact normalized fragment is available for this representation.</p>
+      {evidenceGroups.length === 0 ? (
+        <p>
+          {result.fragments.length === 0
+            ? 'No source fragment is available for these scores.'
+            : 'Run the analysis again to generate source coordinates for this older result.'}
+        </p>
       ) : (
         <>
           <p className="evidence-intro">
-            Similar locations are grouped; methods show independent confirmations.
+            Select a fragment to highlight its source lines on both sides.
           </p>
           <ol className="fragment-list">
             {evidenceGroups.map(({ fragment, algorithms }) => (
               <li key={fragment.id}>
-                <button onClick={() => onSelectFragment(fragment)} type="button">
+                <button
+                  aria-pressed={fragment.id === activeFragmentId}
+                  onClick={() => onSelectFragment(fragment)}
+                  type="button"
+                >
                   <span className="fragment-location">
                     <code>
                       {fragment.leftFilePath}:{fragment.leftStartLine}–{fragment.leftEndLine}
@@ -351,7 +351,10 @@ function PairDetails({
                     </code>
                   </span>
                   <span className="fragment-methods">
-                    Confirmed by {algorithms.length} method{algorithms.length === 1 ? '' : 's'}:{' '}
+                    {fragment.evidence?.kind === 'gst-tile'
+                      ? 'Matching token block'
+                      : 'Shared source lines'}
+                    {' · '}
                     {algorithms.map(algorithmLabel).join(', ')}
                   </span>
                 </button>

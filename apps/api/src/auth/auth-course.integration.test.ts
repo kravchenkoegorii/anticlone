@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { ProgrammingLanguage } from '@antiplagiarism/database';
+import { ProgrammingLanguage } from '@anticlone/database';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

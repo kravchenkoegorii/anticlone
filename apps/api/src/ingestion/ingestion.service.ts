@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-import { CourseRole, IngestionStatus, UploadStatus } from '@antiplagiarism/database';
-import type { Prisma } from '@antiplagiarism/database';
+import { CourseRole, IngestionStatus, UploadStatus } from '@anticlone/database';
+import type { Prisma } from '@anticlone/database';
 import {
   BadRequestException,
   ConflictException,
@@ -381,7 +381,7 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     objectKey: string,
     operation: (path: string) => Promise<T>,
   ): Promise<T> {
-    const directory = await mkdtemp(join(tmpdir(), 'antiplagiarism-ingest-'));
+    const directory = await mkdtemp(join(tmpdir(), 'anticlone-ingest-'));
     const path = join(directory, 'archive.zip');
     try {
       await this.storage.downloadRawUpload(objectKey, path);

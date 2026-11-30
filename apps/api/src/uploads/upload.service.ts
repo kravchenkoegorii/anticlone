@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { CourseRole, UploadStatus } from '@antiplagiarism/database';
+import { CourseRole, UploadStatus } from '@anticlone/database';
 import {
   BadRequestException,
   ConflictException,

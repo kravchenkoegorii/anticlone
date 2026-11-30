@@ -1,9 +1,28 @@
-import Editor, { type OnMount } from '@monaco-editor/react';
+import Editor, { loader, type OnMount } from '@monaco-editor/react';
 import { useQuery } from '@tanstack/react-query';
-import type * as Monaco from 'monaco-editor';
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import * as Monaco from 'monaco-editor';
+import {
+  type KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { api, type ComparisonResult } from './api.js';
+
+loader.config({ monaco: Monaco });
+
+function subscribeToTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+function editorTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'vs-dark' : 'vs';
+}
 
 interface SourceSide {
   studentName: string;
@@ -15,7 +34,7 @@ interface ComparisonSource {
   right: SourceSide;
 }
 
-const representations = ['original', 'normalized', 'tokens', 'ast'] as const;
+const representations = ['original', 'normalized', 'tokens'] as const;
 type Representation = (typeof representations)[number];
 
 interface MountedEditor {
@@ -38,6 +57,8 @@ export function ComparisonWorkspace({
   const [leftPath, setLeftPath] = useState('');
   const [rightPath, setRightPath] = useState('');
   const [editorsVersion, setEditorsVersion] = useState(0);
+  const [syncScroll, setSyncScroll] = useState(false);
+  const theme = useSyncExternalStore(subscribeToTheme, editorTheme);
   const leftPathValue =
     leftPath !== ''
       ? leftPath
@@ -60,6 +81,10 @@ export function ComparisonWorkspace({
   const mounted = useRef<{ left?: MountedEditor; right?: MountedEditor; syncing: boolean }>({
     syncing: false,
   });
+  const syncEnabled = useRef(false);
+  useEffect(() => {
+    syncEnabled.current = syncScroll;
+  }, [syncScroll]);
   useEffect(() => {
     const ranges: Record<'left' | 'right', readonly [number, number] | undefined> = {
       left:
@@ -75,8 +100,15 @@ export function ComparisonWorkspace({
       const state = mounted.current[side];
       const range = ranges[side];
       if (state === undefined) continue;
+      const model = state.editor.getModel();
+      const validRange =
+        range !== undefined &&
+        model !== null &&
+        range[0] >= 1 &&
+        range[0] <= range[1] &&
+        range[1] <= model.getLineCount();
       state.decorations.set(
-        range === undefined
+        !validRange
           ? []
           : [
               {
@@ -84,7 +116,7 @@ export function ComparisonWorkspace({
                   startLineNumber: range[0],
                   startColumn: 1,
                   endLineNumber: range[1],
-                  endColumn: 1,
+                  endColumn: model.getLineMaxColumn(range[1]),
                 },
                 options: {
                   isWholeLine: true,
@@ -94,9 +126,21 @@ export function ComparisonWorkspace({
               },
             ],
       );
-      if (range !== undefined) state.editor.revealLinesInCenter(range[0], range[1]);
+      if (validRange) {
+        mounted.current.syncing = true;
+        state.editor.revealLineInCenter(range[0], Monaco.editor.ScrollType.Immediate);
+        mounted.current.syncing = false;
+      }
     }
-  }, [activeFragment, editorsVersion, leftPathValue, representation, rightPathValue]);
+  }, [
+    activeFragment,
+    editorsVersion,
+    leftPathValue,
+    leftValue,
+    representation,
+    rightPathValue,
+    rightValue,
+  ]);
   const connect =
     (side: 'left' | 'right'): OnMount =>
     (editor) => {
@@ -104,12 +148,18 @@ export function ComparisonWorkspace({
       // eslint-disable-next-line react-hooks/refs
       mounted.current[side] = { editor, decorations: editor.createDecorationsCollection() };
       setEditorsVersion((version) => version + 1);
+      let previousScrollTop = editor.getScrollTop();
       editor.onDidScrollChange((event) => {
-        if (mounted.current.syncing || !event.scrollTopChanged) return;
+        const delta = event.scrollTop - previousScrollTop;
+        previousScrollTop = event.scrollTop;
+        if (!syncEnabled.current || mounted.current.syncing || !event.scrollTopChanged) return;
         const peer = side === 'left' ? mounted.current.right : mounted.current.left;
         if (peer === undefined) return;
         mounted.current.syncing = true;
-        peer.editor.setScrollTop(editor.getScrollTop());
+        peer.editor.setScrollTop(
+          peer.editor.getScrollTop() + delta,
+          Monaco.editor.ScrollType.Immediate,
+        );
         mounted.current.syncing = false;
       });
     };
@@ -137,10 +187,18 @@ export function ComparisonWorkspace({
             role="tab"
             type="button"
           >
-            {item === 'ast' ? 'AST' : item.charAt(0).toUpperCase() + item.slice(1)}
+            {item.charAt(0).toUpperCase() + item.slice(1)}
           </button>
         ))}
       </div>
+      <label className="comparison-scroll">
+        <input
+          type="checkbox"
+          checked={syncScroll}
+          onChange={(event) => setSyncScroll(event.target.checked)}
+        />
+        Sync scrolling
+      </label>
       <div className="code-panels">
         <CodePanel
           files={source.data.left.files}
@@ -149,7 +207,7 @@ export function ComparisonWorkspace({
           path={leftPathValue}
           setPath={setLeftPath}
           value={leftValue}
-          {...(activeFragment === undefined ? {} : { targetLine: activeFragment.leftStartLine })}
+          theme={theme}
         />
         <CodePanel
           files={source.data.right.files}
@@ -158,13 +216,15 @@ export function ComparisonWorkspace({
           path={rightPathValue}
           setPath={setRightPath}
           value={rightValue}
-          {...(activeFragment === undefined ? {} : { targetLine: activeFragment.rightStartLine })}
+          theme={theme}
         />
       </div>
       <p className="comparison-hint">
         {activeFragment === undefined
-          ? 'Panels scroll together. Select an evidence fragment above to inspect it.'
-          : `Highlighted lines are evidence from ${activeFragment.algorithm.replaceAll('_', ' ')}. Switch to Original for exact source-line highlighting.`}
+          ? 'Select a source fragment above to highlight corresponding lines.'
+          : representation === 'original'
+            ? `Highlighted source lines contain the ${activeFragment.evidence?.kind === 'gst-tile' ? 'matching token block' : 'shared text'}.`
+            : 'Switch to Original to view the highlighted source lines.'}
       </p>
     </section>
   );
@@ -177,7 +237,7 @@ function CodePanel({
   setPath,
   value,
   onMount,
-  targetLine,
+  theme,
 }: {
   files: SourceSide['files'];
   label: string;
@@ -185,7 +245,7 @@ function CodePanel({
   setPath: (path: string) => void;
   value: string;
   onMount: OnMount;
-  targetLine?: number;
+  theme: 'vs' | 'vs-dark';
 }) {
   return (
     <div className="code-panel">
@@ -202,15 +262,15 @@ function CodePanel({
       <Editor
         height="380px"
         language={languageFor(path)}
-        onMount={(editor, monaco) => {
-          onMount(editor, monaco);
-          if (targetLine !== undefined) editor.revealLineInCenter(targetLine);
-        }}
+        onMount={onMount}
+        theme={theme}
         options={{
           readOnly: true,
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
-          wordWrap: 'on',
+          wordWrap: 'off',
+          renderLineHighlight: 'none',
+          folding: false,
         }}
         value={value}
       />
@@ -225,9 +285,7 @@ function present(source: string, representation: Representation): string {
       .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
       .replaceAll(/\s+/g, ' ')
       .trim();
-  if (representation === 'tokens')
-    return source.match(/[A-Za-z_$][\w$]*|\d+(?:\.\d+)?|\S/g)?.join(' ') ?? '';
-  return 'AST is computed by the language adapter during analysis and is available as an algorithm feature.\n\nUse Tokens or Normalized source to inspect this fragment.';
+  return source.match(/[A-Za-z_$][\w$]*|\d+(?:\.\d+)?|\S/g)?.join(' ') ?? '';
 }
 
 function languageFor(path: string): string {

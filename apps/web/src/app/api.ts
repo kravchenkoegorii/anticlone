@@ -69,6 +69,7 @@ export interface AnalysisJob {
   attempt: number;
   workerId: string | null;
   durationMs: number | null;
+  truncatedPairs?: number;
   startedAt: string | null;
   errorCode: string | null;
 }
@@ -90,6 +91,7 @@ export interface ComparisonResult {
     leftEndLine: number;
     rightStartLine: number;
     rightEndLine: number;
+    evidence?: { kind?: 'shared-source-lines' | 'gst-tile'; tokenLength?: number } | null;
   }[];
 }
 

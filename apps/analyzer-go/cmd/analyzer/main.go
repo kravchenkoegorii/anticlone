@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/healthcheck"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/server"
-	analysisservice "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/service"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/healthcheck"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/server"
+	analysisservice "github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/service"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/storage"
 )
 
 func main() {

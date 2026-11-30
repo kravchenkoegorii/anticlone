@@ -93,7 +93,8 @@ for (const row of rows) {
 }
 
 const algorithms = [...byAlgorithm.entries()].map(([algorithm, algorithmRows]) => {
-  const byLanguage = Map.groupBy(algorithmRows, (row) => row.language ?? 'UNSPECIFIED');
+  const scoredRows = algorithmRows.filter((row) => row.skipped !== true);
+  const byLanguage = Map.groupBy(scoredRows, (row) => row.language ?? 'UNSPECIFIED');
   const languageMetrics = Object.fromEntries(
     [...byLanguage.entries()].map(([language, languageRows]) => [
       language,
@@ -113,7 +114,11 @@ const algorithms = [...byAlgorithm.entries()].map(([algorithm, algorithmRows]) =
         );
   return {
     algorithm,
-    overall: summarize(algorithmRows),
+    comparedPairs: scoredRows.length,
+    skippedPairs: algorithmRows.length - scoredRows.length,
+    truncatedPairs: scoredRows.filter((row) => row.truncated === true).length,
+    comparisonMs: algorithmRows.reduce((total, row) => total + (row.compareNs ?? 0), 0) / 1e6,
+    overall: scoredRows.length === 0 ? undefined : summarize(scoredRows),
     byLanguage: languageMetrics,
     macroAverage,
   };

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
-import { ProgrammingLanguage } from '@antiplagiarism/database';
+import { ProgrammingLanguage } from '@anticlone/database';
 import { afterEach, describe, expect, it } from 'vitest';
 import yazl from 'yazl';
 

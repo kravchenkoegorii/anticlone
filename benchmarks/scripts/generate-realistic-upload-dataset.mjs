@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const artifacts = join(root, 'artifacts');
-const archive = join(artifacts, 'antiplagiarism-realistic-typescript-10-students.zip');
-const notes = join(artifacts, 'antiplagiarism-realistic-typescript-10-students-notes.md');
+const archive = join(artifacts, 'anticlone-realistic-typescript-10-students.zip');
+const notes = join(artifacts, 'anticlone-realistic-typescript-10-students-notes.md');
 
 function lines(count, makeLine) {
   return Array.from({ length: count }, (_, index) => makeLine(index + 1)).join('\n');
@@ -240,7 +240,7 @@ const projectDefinitions = [
 
 await mkdir(artifacts, { recursive: true });
 await rm(archive, { force: true });
-const workdir = await mkdtemp(join(tmpdir(), 'antiplagiarism-realistic-dataset-'));
+const workdir = await mkdtemp(join(tmpdir(), 'anticlone-realistic-dataset-'));
 try {
   await Promise.all(
     projectDefinitions.map((project) => writeProject(workdir, project.student, project.files)),

@@ -20,7 +20,9 @@ export interface AnalysisArtifact {
     leftSubmissionKey: string;
     rightSubmissionKey: string;
     score: number;
+    truncated?: boolean;
     evidence: {
+      kind?: 'shared-source-lines' | 'gst-tile';
       leftPath: string;
       rightPath: string;
       startLine: number;
@@ -37,6 +39,13 @@ export interface AnalysisArtifact {
     }[];
   }[];
 }
+
+type ArtifactComparison = AnalysisArtifact['comparisons'][number];
+type StoredArtifact = Omit<AnalysisArtifact, 'comparisons'> & {
+  comparisons: (Omit<ArtifactComparison, 'evidence'> & {
+    evidence?: ArtifactComparison['evidence'] | null;
+  })[];
+};
 
 @Injectable()
 export class ArtifactStorageService implements OnModuleDestroy {
@@ -70,7 +79,7 @@ export class ArtifactStorageService implements OnModuleDestroy {
     );
     if (response.Body === undefined) throw new Error('Analysis artifact has no body.');
     const compressed = Buffer.from(await response.Body.transformToByteArray());
-    const decoded = JSON.parse(gunzipSync(compressed).toString('utf8')) as AnalysisArtifact;
+    const decoded = JSON.parse(gunzipSync(compressed).toString('utf8')) as StoredArtifact;
     if (
       decoded.schemaVersion !== 1 ||
       typeof decoded.algorithm !== 'string' ||
@@ -80,7 +89,13 @@ export class ArtifactStorageService implements OnModuleDestroy {
       throw new Error('Analysis artifact has an unsupported format.');
     }
     return {
-      artifact: decoded,
+      artifact: {
+        ...decoded,
+        comparisons: decoded.comparisons.map((comparison) => ({
+          ...comparison,
+          evidence: comparison.evidence ?? [],
+        })),
+      },
       checksum: createHash('sha256').update(compressed).digest('hex'),
       compressedBytes: BigInt(compressed.length),
     };

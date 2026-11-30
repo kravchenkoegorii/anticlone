@@ -7,8 +7,8 @@ import (
 	"net"
 	"time"
 
-	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
-	analysisservice "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/service"
+	analysisv1 "github.com/kravchenkoegorii/anticlone/apps/analyzer-go/gen/anticlone/analysis/v1"
+	analysisservice "github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -17,7 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const AnalysisServiceName = "antiplagiarism.analysis.v1.AnalysisService"
+const AnalysisServiceName = "anticlone.analysis.v1.AnalysisService"
 
 func New(services ...analysisv1.AnalysisServiceServer) (*grpc.Server, *health.Server) {
 	grpcServer := grpc.NewServer(

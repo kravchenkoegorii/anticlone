@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/storage"
 )
 
 const Version = "exact-hash-1.0.0"
@@ -30,6 +30,7 @@ type SubmissionArtifact struct {
 }
 
 type Evidence struct {
+	Kind             string `json:"kind,omitempty"`
 	LeftPath         string `json:"leftPath"`
 	RightPath        string `json:"rightPath"`
 	StartLine        int    `json:"startLine"`
@@ -49,6 +50,7 @@ type Comparison struct {
 	LeftSubmissionKey  string     `json:"leftSubmissionKey"`
 	RightSubmissionKey string     `json:"rightSubmissionKey"`
 	Score              float64    `json:"score"`
+	Truncated          bool       `json:"truncated,omitempty"`
 	Evidence           []Evidence `json:"evidence"`
 }
 
@@ -106,10 +108,11 @@ func Compare(left, right SubmissionArtifact) Comparison {
 	comparison.Score = 1
 	for _, leftFile := range left.Files {
 		for _, rightFile := range right.Files {
-			if leftFile.Checksum == rightFile.Checksum {
+			if leftFile.Checksum == rightFile.Checksum && leftFile.Lines > 0 && rightFile.Lines > 0 {
 				comparison.Evidence = append(comparison.Evidence, Evidence{
-					LeftPath: leftFile.Path, RightPath: rightFile.Path,
+					Kind: "shared-source-lines", LeftPath: leftFile.Path, RightPath: rightFile.Path,
 					StartLine: 1, EndLine: min(leftFile.Lines, rightFile.Lines),
+					RightStartLine: 1, RightEndLine: min(leftFile.Lines, rightFile.Lines),
 				})
 			}
 		}

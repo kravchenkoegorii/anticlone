@@ -39,6 +39,7 @@ export const environmentSchema = Joi.object({
   INGEST_MAX_DEPTH: Joi.number().integer().min(1).default(20),
   INGEST_MAX_COMPRESSION_RATIO: Joi.number().min(1).default(100),
   SOURCE_BUNDLE_MAX_UNCOMPRESSED_BYTES: Joi.number().integer().min(1_024).default(33_554_432),
+  ANALYSIS_RUNS_PER_HOUR: Joi.number().integer().min(1).default(10),
   ANALYSIS_QUEUE_NAME: Joi.string().min(1).default('analysis'),
   ANALYSIS_CANDIDATE_BATCH_SIZE: Joi.number().integer().min(1).default(1_000),
 });

@@ -36,11 +36,18 @@ type ParseResult struct {
 	Functions   []FunctionBoundary `json:"functions"`
 }
 
+// SyntaxNode preserves ordered parent-child relationships for tree-based comparisons.
+type SyntaxNode struct {
+	Kind     string
+	Children []SyntaxNode
+}
+
 type Adapter interface {
 	ID() string
 	Extensions() []string
 	Accepts(path string) bool
 	Parse(path string, source []byte) (ParseResult, error)
+	ParseTree(path string, source []byte) (SyntaxNode, error)
 	Normalize(path string, source []byte, representation string) (string, error)
 }
 
@@ -90,25 +97,49 @@ func (adapter *treeSitterAdapter) Accepts(path string) bool {
 }
 
 func (adapter *treeSitterAdapter) Parse(path string, source []byte) (ParseResult, error) {
+	var result ParseResult
+	err := adapter.withRoot(path, source, func(root *treesitter.Node) {
+		result = ParseResult{
+			SExpression: root.ToSexp(),
+			HasError:    root.HasError(),
+			Functions:   functionBoundaries(root),
+		}
+	})
+	return result, err
+}
+
+func (adapter *treeSitterAdapter) ParseTree(path string, source []byte) (SyntaxNode, error) {
+	var result SyntaxNode
+	err := adapter.withRoot(path, source, func(root *treesitter.Node) {
+		result = syntaxNode(root)
+	})
+	return result, err
+}
+
+func syntaxNode(node *treesitter.Node) SyntaxNode {
+	result := SyntaxNode{Kind: node.Kind()}
+	for index := uint(0); index < node.NamedChildCount(); index++ {
+		result.Children = append(result.Children, syntaxNode(node.NamedChild(index)))
+	}
+	return result
+}
+
+func (adapter *treeSitterAdapter) withRoot(path string, source []byte, visit func(*treesitter.Node)) error {
 	if !adapter.Accepts(path) {
-		return ParseResult{}, errors.New("file extension does not match the language adapter")
+		return errors.New("file extension does not match the language adapter")
 	}
 	parser := treesitter.NewParser()
 	defer parser.Close()
 	if err := parser.SetLanguage(treesitter.NewLanguage(adapter.grammar(path))); err != nil {
-		return ParseResult{}, err
+		return err
 	}
 	tree := parser.Parse(source, nil)
 	if tree == nil {
-		return ParseResult{}, errors.New("tree-sitter returned no syntax tree")
+		return errors.New("tree-sitter returned no syntax tree")
 	}
 	defer tree.Close()
-	root := tree.RootNode()
-	return ParseResult{
-		SExpression: root.ToSexp(),
-		HasError:    root.HasError(),
-		Functions:   functionBoundaries(root),
-	}, nil
+	visit(tree.RootNode())
+	return nil
 }
 
 func (adapter *treeSitterAdapter) Normalize(
@@ -185,16 +216,68 @@ func normalizeTokens(tokens []string, consistent bool) []string {
 
 func stripComments(text, language string) string {
 	var result strings.Builder
+	scanWithoutComments(text, language, func(index int) { result.WriteByte(text[index]) })
+	return result.String()
+}
+
+type TokenLine struct {
+	Start int
+	End   int
+}
+
+// TokenLines maps the whitespace-delimited inputs used by GST to original lines.
+// The syntax representation has no lexical token mapping.
+func TokenLines(source []byte, language, representation string) []TokenLine {
+	if representation == "syntax" {
+		return nil
+	}
+	text := strings.ReplaceAll(strings.ReplaceAll(string(source), "\r\n", "\n"), "\r", "\n")
+	line := 1
+	originalLines := make([]int, len(text))
+	for index := range []byte(text) {
+		originalLines[index] = line
+		if text[index] == '\n' {
+			line++
+		}
+	}
+	lines := originalLines
+	if representation != "raw" {
+		var retained strings.Builder
+		lines = make([]int, 0, len(text))
+		scanWithoutComments(text, language, func(index int) {
+			retained.WriteByte(text[index])
+			lines = append(lines, originalLines[index])
+		})
+		text = retained.String()
+	}
+	var tokens []string
+	switch representation {
+	case "tokens", "blind", "consistent":
+		tokens = tokenPattern.FindAllString(text, -1)
+	default:
+		tokens = strings.Fields(text)
+	}
+	spans := make([]TokenLine, 0, len(tokens))
+	offset := 0
+	for _, token := range tokens {
+		start := offset + strings.Index(text[offset:], token)
+		offset = start + len(token)
+		spans = append(spans, TokenLine{Start: lines[start], End: lines[offset-1]})
+	}
+	return spans
+}
+
+func scanWithoutComments(text, language string, keep func(int)) {
 	for index := 0; index < len(text); {
 		if text[index] == '"' || text[index] == '\'' || text[index] == '`' {
 			quote := text[index]
-			result.WriteByte(text[index])
+			keep(index)
 			index++
 			for index < len(text) {
-				result.WriteByte(text[index])
+				keep(index)
 				if text[index] == '\\' && index+1 < len(text) {
 					index++
-					result.WriteByte(text[index])
+					keep(index)
 				} else if text[index] == quote {
 					index++
 					break
@@ -225,10 +308,9 @@ func stripComments(text, language string) string {
 			}
 			continue
 		}
-		result.WriteByte(text[index])
+		keep(index)
 		index++
 	}
-	return result.String()
 }
 
 func functionBoundaries(root *treesitter.Node) []FunctionBoundary {

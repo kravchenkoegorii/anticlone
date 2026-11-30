@@ -19,7 +19,7 @@ Multipart ZIP uploads use 8 MiB parts and three browser workers by default. The 
 expires unfinished sessions after 24 hours. Override these defaults with the `UPLOAD_*`
 variables from `.env.example`. Browser state stores only the upload session identifier and
 file metadata; part ETags are recovered from MinIO, then checked with sizes and SHA-256 before
-the API marks an upload complete.
+the API marks an upload complete. Completion also records the assembled archive's SHA-256.
 
 The analyzer reads confirmed source bundles directly from MinIO and writes compressed,
 versioned result artifacts back to the `analysis-artifacts` bucket. Its parser registry supports
@@ -34,6 +34,12 @@ Use the health endpoints to inspect dependencies:
 - API readiness: `http://localhost:3000/v1/health/ready`
 - orchestrator liveness: `http://localhost:3001/health/live`
 - orchestrator readiness: `http://localhost:3001/health/ready`
+
+The web UI is served at `http://localhost:5173`. Run `pnpm compose:smoke` once the stack
+is up to check the web, API, and orchestrator endpoints.
+
+`ANALYSIS_RUNS_PER_HOUR` sets the API's run-creation rate limit per tracker and defaults
+to 10. A local batch can use a higher value when recreating the API container.
 
 ## Hot-reload development stack
 
@@ -52,6 +58,24 @@ to one CPU and 512 MiB RAM so expensive algorithms fail visibly before deploymen
 
 PostgreSQL, Redis AOF data, and MinIO objects live in the named volumes `postgres-data`,
 `redis-data`, and `minio-data`. A normal `docker compose down` keeps all three.
+
+The Compose project is named `anticlone`. The volumes keep their original
+`antiplagitarism_` names so existing courses, uploads, and analysis results remain
+available after the rename. Override `POSTGRES_VOLUME_NAME`, `REDIS_VOLUME_NAME`,
+and `MINIO_VOLUME_NAME` if the existing stack used a custom project name.
+
+The default PostgreSQL database, user, and MinIO credentials also retain their
+existing values. Changing the product name does not migrate database roles or
+storage credentials; `.env.example` remains compatible with the existing volumes.
+
+Before starting the renamed stack, stop any containers from either old project:
+
+```bash
+docker compose -p antiplagitarism down
+docker compose -p antiplagiarism down
+```
+
+This command preserves the data volumes. Then start the stack with `pnpm compose:up`.
 
 To intentionally erase all local application data, first stop the stack and then run:
 

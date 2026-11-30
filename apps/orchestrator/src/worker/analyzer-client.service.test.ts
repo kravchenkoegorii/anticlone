@@ -1,4 +1,4 @@
-import { ProgrammingLanguage } from '@antiplagiarism/contracts';
+import { ProgrammingLanguage } from '@anticlone/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { mapAlgorithm, mapLanguage } from './analyzer-client.service.js';

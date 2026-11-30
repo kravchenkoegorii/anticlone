@@ -1,5 +1,5 @@
 {
-  "name": "@antiplagiarism/api",
+  "name": "@anticlone/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,11 +8,11 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
-    "pretest": "pnpm --filter @antiplagiarism/database build",
+    "pretest": "pnpm --filter @anticlone/database build",
     "test": "vitest run src --passWithNoTests --no-file-parallelism"
   },
   "dependencies": {
-    "@antiplagiarism/database": "workspace:*",
+    "@anticlone/database": "workspace:*",
     "@aws-sdk/client-s3": "3.1134.0",
     "@aws-sdk/s3-request-presigner": "3.1134.0",
     "@nestjs/common": "12.0.3",

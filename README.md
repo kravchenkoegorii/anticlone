@@ -1,6 +1,6 @@
-# Antiplagitarism
+# AntiClone
 
-Antiplagitarism is a research-oriented web system for detecting and explaining
+AntiClone is a research-oriented web system for detecting and explaining
 structural similarity in student source-code submissions. It helps instructors
 review suspicious pairs; it does not make an automatic plagiarism verdict.
 
@@ -20,16 +20,17 @@ The monorepo contains a working local product stack with:
 - durable analysis runs, realtime progress, eight explainable methods and candidate search;
 - pair/matrix results, synchronized source comparison, review decisions and CSV/HTML/PDF exports.
 
-Supported structured-analysis profiles planned for the MVP are JavaScript,
-TypeScript, Python, Java, and Go. One assignment uses one language. C, C++, and
-C# are intentionally deferred.
+The analyzer supports JavaScript, TypeScript (including TSX), Python, Java, and
+Go. Each assignment uses one language.
 
 ## Comparison methods
 
-The MVP targets eight methods: Exact Hash, character n-gram Jaccard, token
-n-gram Jaccard, Winnowing, Greedy String Tiling, LCS, AST subtree/vector
-similarity, and Tree Edit Distance. Graph-based CFG/PDG analysis is out of
-scope.
+Standard analysis runs use eight methods: Exact Hash, character n-gram Jaccard, token
+n-gram Jaccard, Winnowing, Greedy String Tiling, LCS, AST node n-gram Jaccard,
+and edit distance over AST node sequences.
+The analysis dialog exposes the LCS, GST and AST sequence edit limits. Set
+a limit to `0` to compare the full input. See the [research protocol](docs/research-protocol.md)
+for the separate subtree-hash and exact ordered-tree experiments.
 
 ## Prerequisites
 
@@ -46,21 +47,22 @@ pnpm install
 pnpm compose:up
 ```
 
-For source-mounted hot reload, use `pnpm compose:dev`. See
-`docs/local-development.md` for health endpoints, automatic Go rebuilds, storage layout,
-and the explicit destructive reset command.
+Open the [local UI](http://localhost:5173). For source-mounted hot reload, use
+`pnpm compose:dev`. See [local development](docs/local-development.md) for
+health endpoints, Go rebuilds, storage layout, and reset instructions.
 
 The product UI is English. Project planning notes may use Russian, while the
 future thesis text is planned in Ukrainian.
 
 ## Documentation
 
-- `antiplagiarism-master-plan.md` — implementation and research roadmap
-- `docs/adr/` — architecture decisions
-- `docs/technology-versions.md` — pinned toolchain and dependency rationale
-- `docs/runbook.md` — operational recovery and safe demo-reset guidance
-- `docs/known-limitations.md` — scope and interpretation limits
-- `proto/antiplagiarism/analysis/v1/analysis.proto` — analyzer contract
+- [Project overview](docs/project-overview.md) — end-to-end workflow and code locations
+- [Contracts and state](docs/contracts-and-state.md) — REST, gRPC, progress, and storage
+- [Operations runbook](docs/runbook.md) — recovery and demo resets
+- [Architecture decisions](docs/adr/) and [toolchain versions](docs/technology-versions.md)
+- [Research protocol](docs/research-protocol.md) and [master plan](anticlone-master-plan.md)
+- [GitLab laboratory study](docs/gitlab-lab-study.md) — coverage, comparison results, and reproducibility
+- [Repository instructions for coding agents](AGENTS.md)
 
 ## Verification
 

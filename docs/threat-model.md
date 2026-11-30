@@ -10,8 +10,9 @@ similarity score is an academic-review signal, not a decision about misconduct.
 
 1. Browser to API: cookie-authenticated requests cross a CSRF and CORS boundary.
 2. Browser to object storage: uploads use short-lived, upload-session-scoped presigned part URLs.
-3. API to PostgreSQL, Redis, MinIO, and the Go analyzer: services are private Docker-network
-   participants; only the API and web proxy publish ports.
+3. Backend services communicate over the Compose network. Local Compose publishes ports for
+   the API, web UI, orchestrator, analyzer, PostgreSQL, Redis, and MinIO. See
+   [compose.yaml](../compose.yaml) for the local port mappings.
 4. ZIP archive to ingestion: archive metadata and files are untrusted until scanner and language
    filtering complete.
 

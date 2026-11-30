@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/storage"
 )
 
 func TestExactHashReturnsFullEvidenceForIdenticalSubmissions(t *testing.T) {

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/similarity"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	analysisv1 "github.com/kravchenkoegorii/anticlone/apps/analyzer-go/gen/anticlone/analysis/v1"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/similarity"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/storage"
 	"google.golang.org/grpc/metadata"
 )
 

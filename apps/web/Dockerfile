@@ -13,17 +13,17 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/database/package.json packages/database/package.json
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @antiplagiarism/web...
+    pnpm install --frozen-lockfile --filter @anticlone/web...
 
 FROM dependencies AS development
 
 COPY apps/web apps/web
-CMD ["pnpm", "--filter", "@antiplagiarism/web", "dev"]
+CMD ["pnpm", "--filter", "@anticlone/web", "dev"]
 
 FROM dependencies AS build
 
 COPY apps/web apps/web
-RUN pnpm --filter @antiplagiarism/web build
+RUN pnpm --filter @anticlone/web build
 
 FROM nginx:1.29.6-alpine AS runtime
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 
-import type { ProgrammingLanguage } from '@antiplagiarism/database';
+import type { ProgrammingLanguage } from '@anticlone/database';
 import chardet from 'chardet';
 import ignore from 'ignore';
 import yauzl, { type Entry, type ZipFile } from 'yauzl';

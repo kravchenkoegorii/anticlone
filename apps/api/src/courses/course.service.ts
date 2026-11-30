@@ -1,4 +1,4 @@
-import { CourseRole } from '@antiplagiarism/database';
+import { CourseRole } from '@anticlone/database';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
 import { ObjectStorageService } from '../infrastructure/object-storage.service.js';

@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/language"
-	"github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/internal/storage"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/language"
+	"github.com/kravchenkoegorii/anticlone/apps/analyzer-go/internal/storage"
 )
 
 func document(key, text string, tokens, syntax []string) Document {
 	return Document{
 		SubmissionKey: key, Text: text, Tokens: tokens, Syntax: syntax,
-		Files: []File{{Path: "main.ts", Text: text, Lines: 3}},
+		Files: []File{{Path: "main.ts", Source: text, Text: text, Lines: 3}},
 	}
 }
 
@@ -155,8 +155,8 @@ func TestLevenshteinBaselineDetectsSmallTextEdit(t *testing.T) {
 
 func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
 	t.Parallel()
-	left := Document{SubmissionKey: "alice", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-left.ts", Text: "left", Lines: 1}}}
-	right := Document{SubmissionKey: "bob", Files: []File{{Path: "same.ts", Text: "const answer = 42", Lines: 1}, {Path: "only-right.ts", Text: "right", Lines: 1}}}
+	left := Document{SubmissionKey: "alice", Files: []File{{Path: "same.ts", Source: "const answer = 42", Text: "const answer = 42", Lines: 1}, {Path: "only-left.ts", Text: "left", Lines: 1}}}
+	right := Document{SubmissionKey: "bob", Files: []File{{Path: "same.ts", Source: "const answer = 42", Text: "const answer = 42", Lines: 1}, {Path: "only-right.ts", Text: "right", Lines: 1}}}
 	comparison, err := CompareScoped(ExactHash, left, right, "file")
 	if err != nil || comparison.Score != 1 || len(comparison.Evidence) != 1 {
 		t.Fatalf("file scope = %#v, %v", comparison, err)
@@ -165,8 +165,8 @@ func TestFileScopeIgnoresUnrelatedFiles(t *testing.T) {
 
 func TestEvidenceKeepsIndependentLineCoordinates(t *testing.T) {
 	t.Parallel()
-	left := Document{SubmissionKey: "alice", Files: []File{{Path: "main.ts", Text: "first\nshared\nlast", Lines: 3}}}
-	right := Document{SubmissionKey: "bob", Files: []File{{Path: "main.ts", Text: "header\nextra\nshared\nfooter", Lines: 4}}}
+	left := Document{SubmissionKey: "alice", Files: []File{{Path: "main.ts", Source: "first\nshared\nlast", Lines: 3}}}
+	right := Document{SubmissionKey: "bob", Files: []File{{Path: "main.ts", Source: "header\nextra\nshared\nfooter", Lines: 4}}}
 	comparison, err := Compare(CharacterNgramJaccard, left, right)
 	if err != nil || len(comparison.Evidence) != 1 {
 		t.Fatalf("comparison = %#v, %v", comparison, err)
@@ -175,29 +175,44 @@ func TestEvidenceKeepsIndependentLineCoordinates(t *testing.T) {
 	if evidence.StartLine != 2 || evidence.EndLine != 2 || evidence.RightStartLine != 3 || evidence.RightEndLine != 3 {
 		t.Fatalf("evidence = %#v", evidence)
 	}
-	if evidence.LeftStartOffset != 6 || evidence.RightStartOffset != 13 || evidence.TokenLength != 1 {
+	if evidence.LeftStartOffset != 6 || evidence.RightStartOffset != 13 || evidence.Kind != "shared-source-lines" {
 		t.Fatalf("offset evidence = %#v", evidence)
 	}
 }
 
 func TestGreedyStringTilingReturnsExactTokenCoordinates(t *testing.T) {
 	t.Parallel()
-	left := document("alice", "prefix a b c d suffix", []string{"prefix", "a", "b", "c", "d", "suffix"}, nil)
-	right := document("bob", "other a b c d ending", []string{"other", "a", "b", "c", "d", "ending"}, nil)
+	prepareTest := func(key, path, code string) Document {
+		document, err := Prepare(language.Registry()["typescript"], storage.SourceBundle{
+			SubmissionKey: key,
+			Files: []storage.SourceFile{
+				{Path: "a.ts", Content: []byte(key)},
+				{Path: path, Content: []byte(code)},
+			},
+		}, "tokens")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return document
+	}
+	left := prepareTest("alice", "left.ts", "// comment\r\nprefix\r\na b\r\nc d suffix")
+	right := prepareTest("bob", "right.ts", "other\n/* two\nlines */\na b\nc d ending")
 	comparison, err := Compare(GreedyStringTiling, left, right)
 	if err != nil || len(comparison.Evidence) != 1 {
 		t.Fatalf("comparison = %#v, %v", comparison, err)
 	}
 	evidence := comparison.Evidence[0]
-	if evidence.LeftStartToken != 1 || evidence.RightStartToken != 1 || evidence.TokenLength != 4 {
+	if evidence.LeftStartToken != 2 || evidence.RightStartToken != 2 || evidence.TokenLength != 4 ||
+		evidence.LeftPath != "left.ts" || evidence.RightPath != "right.ts" ||
+		evidence.StartLine != 3 || evidence.EndLine != 4 || evidence.RightStartLine != 4 || evidence.RightEndLine != 5 {
 		t.Fatalf("tile evidence = %#v", evidence)
 	}
 }
 
 func TestFunctionScopeMatchesMovedFunctionAndOffsetsEvidence(t *testing.T) {
 	t.Parallel()
-	leftFunction := Function{Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 5, EndLine: 6}
-	rightFunction := Function{Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 12, EndLine: 13}
+	leftFunction := Function{Source: "return value", Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 5, EndLine: 6}
+	rightFunction := Function{Source: "return value", Text: "return value", Tokens: []string{"return", "value"}, Syntax: []string{"function", "return_statement"}, StartLine: 12, EndLine: 13}
 	left := Document{SubmissionKey: "alice", Files: []File{{Path: "a.ts", Functions: []Function{leftFunction}}}}
 	right := Document{SubmissionKey: "bob", Files: []File{{Path: "b.ts", Functions: []Function{rightFunction}}}}
 	comparison, err := CompareScoped(ExactHash, left, right, "function")

@@ -15,6 +15,7 @@ func ParametersFromMap(values map[string]string) (Parameters, error) {
 		"winnowingGramSize":   &parameters.WinnowingGramSize,
 		"winnowingWindowSize": &parameters.WinnowingWindowSize,
 		"minimumTileLength":   &parameters.MinimumTileLength,
+		"gstMaxTokens":        &parameters.GSTMaxTokens,
 		"lcsMaxTokens":        &parameters.LCSMaxTokens,
 		"astNgramSize":        &parameters.ASTNgramSize,
 		"treeEditMaxNodes":    &parameters.TreeEditMaxNodes,
@@ -26,8 +27,13 @@ func ParametersFromMap(values map[string]string) (Parameters, error) {
 			continue
 		}
 		value, err := strconv.Atoi(raw)
-		if err != nil || value < 1 {
-			return Parameters{}, fmt.Errorf("%s must be a positive integer", key)
+		minimum := 1
+		switch key {
+		case "gstMaxTokens", "lcsMaxTokens", "treeEditMaxNodes", "levenshteinMaxRunes":
+			minimum = 0
+		}
+		if err != nil || value < minimum {
+			return Parameters{}, fmt.Errorf("%s must be an integer >= %d", key, minimum)
 		}
 		*target = value
 	}

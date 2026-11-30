@@ -124,13 +124,40 @@ function putPart(
 }
 
 function storageKey(assignmentId: string): string {
-  return `antiplagitarism:upload:${assignmentId}`;
+  return `anticlone:upload:${assignmentId}`;
+}
+
+function legacyStorageKeys(assignmentId: string): string[] {
+  return ['antiplagiarism', 'antiplagitarism'].map((name) => `${name}:upload:${assignmentId}`);
+}
+
+function clearSavedUpload(assignmentId: string): void {
+  localStorage.removeItem(storageKey(assignmentId));
+  for (const key of legacyStorageKeys(assignmentId)) localStorage.removeItem(key);
 }
 
 function savedUpload(assignmentId: string): SavedUpload | undefined {
   try {
-    const raw = localStorage.getItem(storageKey(assignmentId));
-    return raw === null ? undefined : (JSON.parse(raw) as SavedUpload);
+    const key = storageKey(assignmentId);
+    const legacyKeys = legacyStorageKeys(assignmentId);
+    const current = localStorage.getItem(key);
+    const raw =
+      current ??
+      legacyKeys
+        .map((legacyKey) => localStorage.getItem(legacyKey))
+        .find((value) => value !== null) ??
+      null;
+    if (raw === null) return undefined;
+    const upload = JSON.parse(raw) as SavedUpload;
+    if (current === null) {
+      try {
+        localStorage.setItem(key, raw);
+        for (const legacyKey of legacyKeys) localStorage.removeItem(legacyKey);
+      } catch {
+        // The saved upload remains usable if storage cannot be migrated yet.
+      }
+    }
+    return upload;
   } catch {
     return undefined;
   }
@@ -243,7 +270,7 @@ export function UploadDialog({
       const current = await api<UploadSession>(`/uploads/${stored.sessionId}`);
       return ['UPLOADING', 'CREATED', 'VERIFYING'].includes(current.status) ? current : undefined;
     } catch {
-      localStorage.removeItem(storageKey(assignment.id));
+      clearSavedUpload(assignment.id);
       return undefined;
     }
   }
@@ -344,7 +371,7 @@ export function UploadDialog({
       body: JSON.stringify({ parts: completionParts }),
     });
     setSession(completed);
-    localStorage.removeItem(storageKey(assignment.id));
+    clearSavedUpload(assignment.id);
     setPhase('complete');
   }
 
@@ -358,7 +385,7 @@ export function UploadDialog({
   async function cancel(): Promise<void> {
     pause();
     if (session !== undefined) await api(`/uploads/${session.id}`, { method: 'DELETE' });
-    localStorage.removeItem(storageKey(assignment.id));
+    clearSavedUpload(assignment.id);
     setSession(undefined);
     setFile(undefined);
     setParts([]);

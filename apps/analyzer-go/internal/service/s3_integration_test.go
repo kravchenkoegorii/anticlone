@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	analysisv1 "github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go/gen/antiplagiarism/analysis/v1"
+	analysisv1 "github.com/kravchenkoegorii/anticlone/apps/analyzer-go/gen/anticlone/analysis/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

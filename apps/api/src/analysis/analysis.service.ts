@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { AnalysisStatus, CourseRole, JobStatus, Prisma } from '@antiplagiarism/database';
+import { AnalysisStatus, CourseRole, JobStatus, Prisma } from '@anticlone/database';
 import {
   BadRequestException,
   ConflictException,
@@ -43,13 +43,16 @@ const algorithmDefaults = {
   winnowingWindowSize: 4,
   minimumTileLength: 4,
   lcsMaxTokens: 600,
+  gstMaxTokens: 1_200,
   astNgramSize: 3,
   treeEditMaxNodes: 500,
   levenshteinMaxRunes: 2000,
 } as const;
 
 function algorithmVersion(algorithm: (typeof algorithms)[number]): string {
-  return `${algorithm.toLowerCase().replaceAll('_', '-')}-1.1.0`;
+  const version =
+    algorithm === 'AST_SUBTREE' || algorithm === 'TREE_EDIT_DISTANCE' ? '1.2.0' : '1.1.0';
+  return `${algorithm.toLowerCase().replaceAll('_', '-')}-${version}`;
 }
 
 @Injectable()
@@ -94,6 +97,12 @@ export class AnalysisService implements OnModuleDestroy {
       candidateMaxFrequency: 10,
       candidateMinLengthRatio: 0.25,
     };
+    const parameters = {
+      ...algorithmDefaults,
+      lcsMaxTokens: dto.lcsMaxTokens ?? algorithmDefaults.lcsMaxTokens,
+      gstMaxTokens: dto.gstMaxTokens ?? algorithmDefaults.gstMaxTokens,
+      treeEditMaxNodes: dto.treeEditMaxNodes ?? algorithmDefaults.treeEditMaxNodes,
+    };
     const run = await this.prisma.client.analysisRun.create({
       data: {
         assignmentId,
@@ -101,13 +110,19 @@ export class AnalysisService implements OnModuleDestroy {
         progress: 0,
         nextEventSequence: 2n,
         configuration: {
-          algorithms: algorithms.map((id) => ({ id, representation, scope, ...candidateDefaults })),
+          algorithms: algorithms.map((id) => ({
+            id,
+            representation,
+            scope,
+            ...candidateDefaults,
+            ...parameters,
+          })),
         },
         algorithmConfigurations: {
           create: algorithms.map((algorithm) => ({
             algorithm,
             algorithmVersion: algorithmVersion(algorithm),
-            parameters: { representation, scope, ...candidateDefaults, ...algorithmDefaults },
+            parameters: { representation, scope, ...candidateDefaults, ...parameters },
           })),
         },
         jobs: {
@@ -119,7 +134,7 @@ export class AnalysisService implements OnModuleDestroy {
               representation,
               scope,
               ...candidateDefaults,
-              ...algorithmDefaults,
+              ...parameters,
               candidateBatchSize: this.config.getOrThrow<number>('ANALYSIS_CANDIDATE_BATCH_SIZE'),
             },
           })),
@@ -143,6 +158,11 @@ export class AnalysisService implements OnModuleDestroy {
       where: { id: runId, assignment: { course: { members: { some: { userId } } } } },
       include: {
         jobs: { orderBy: { createdAt: 'asc' } },
+        events: {
+          where: { type: 'result.available' },
+          orderBy: { sequence: 'asc' },
+          select: { payload: true },
+        },
         results: {
           orderBy: { overallScore: 'desc' },
           include: {
@@ -155,7 +175,18 @@ export class AnalysisService implements OnModuleDestroy {
       },
     });
     if (run === null) throw new NotFoundException('Analysis run was not found.');
-    return this.json(run);
+    const { events, jobs, ...runData } = run;
+    const truncatedPairs = new Map<string, number>();
+    for (const { payload } of events) {
+      if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) continue;
+      if (typeof payload.jobId === 'string' && typeof payload.truncatedPairs === 'number') {
+        truncatedPairs.set(payload.jobId, payload.truncatedPairs);
+      }
+    }
+    return this.json({
+      ...runData,
+      jobs: jobs.map((job) => ({ ...job, truncatedPairs: truncatedPairs.get(job.id) })),
+    });
   }
 
   async overview(userId: string) {
@@ -265,9 +296,16 @@ export class AnalysisService implements OnModuleDestroy {
         representation?: string;
         scope?: string;
         candidateStrategy?: string;
+        lcsMaxTokens?: number;
+        gstMaxTokens?: number;
+        treeEditMaxNodes?: number;
       }[];
     };
     return this.create(userId, original.assignmentId, {
+      lcsMaxTokens: configuration.algorithms?.[0]?.lcsMaxTokens ?? algorithmDefaults.lcsMaxTokens,
+      gstMaxTokens: configuration.algorithms?.[0]?.gstMaxTokens ?? algorithmDefaults.gstMaxTokens,
+      treeEditMaxNodes:
+        configuration.algorithms?.[0]?.treeEditMaxNodes ?? algorithmDefaults.treeEditMaxNodes,
       representation: this.representation(configuration.algorithms?.[0]?.representation),
       scope:
         configuration.algorithms?.[0]?.scope === 'file' ||

@@ -1,4 +1,4 @@
-module github.com/kravchenkoegorii/antiplagitarism/apps/analyzer-go
+module github.com/kravchenkoegorii/anticlone/apps/analyzer-go
 
 go 1.27
 

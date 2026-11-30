@@ -1,4 +1,4 @@
-import { createPrismaClient, type PrismaClient } from '@antiplagiarism/database';
+import { createPrismaClient, type PrismaClient } from '@anticlone/database';
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

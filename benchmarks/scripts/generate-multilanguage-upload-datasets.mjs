@@ -192,8 +192,8 @@ function archive(directory, name, students) {
 await mkdir(artifacts, { recursive: true });
 const languages = ['python', 'java', 'go'];
 for (const language of languages) {
-  const output = join(artifacts, `antiplagiarism-realistic-${language}-10-students.zip`);
-  const workdir = await mkdtemp(join(tmpdir(), `antiplagiarism-${language}-`));
+  const output = join(artifacts, `anticlone-realistic-${language}-10-students.zip`);
+  const workdir = await mkdtemp(join(tmpdir(), `anticlone-${language}-`));
   try {
     const projects = scenarios.map((scenario) => ({
       ...scenario,
@@ -213,7 +213,7 @@ for (const language of languages) {
       0,
     );
     await writeFile(
-      join(artifacts, `antiplagiarism-realistic-${language}-10-students-notes.md`),
+      join(artifacts, `anticlone-realistic-${language}-10-students-notes.md`),
       `# Realistic ${language} plagiarism dataset\n\n- Students: 10\n- Source files: ${String(sourceFiles)}\n- Cases: exact copy, formatting, renaming, literal changes, dead code, partial copy, mixed copy, and independent solutions.\n\n${scenarios.map(({ student, description }) => `- **${student}** — ${description}`).join('\n')}\n`,
     );
     console.log(

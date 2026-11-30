@@ -1,4 +1,4 @@
-name: antiplagitarism
+name: anticlone
 
 services:
   web:
@@ -50,6 +50,7 @@ services:
       INGEST_MAX_DEPTH: ${INGEST_MAX_DEPTH:-20}
       INGEST_MAX_COMPRESSION_RATIO: ${INGEST_MAX_COMPRESSION_RATIO:-100}
       ANALYSIS_QUEUE_NAME: ${ANALYSIS_QUEUE_NAME:-analysis}
+      ANALYSIS_RUNS_PER_HOUR: ${ANALYSIS_RUNS_PER_HOUR:-10}
       ANALYSIS_CANDIDATE_BATCH_SIZE: ${ANALYSIS_CANDIDATE_BATCH_SIZE:-1000}
     ports:
       - '3000:3000'
@@ -233,6 +234,10 @@ services:
       S3_REPORTS_BUCKET: ${S3_REPORTS_BUCKET:-reports}
 
 volumes:
+  # Keep existing data volumes when changing the Compose project name.
   postgres-data:
+    name: ${POSTGRES_VOLUME_NAME:-antiplagitarism_postgres-data}
   redis-data:
+    name: ${REDIS_VOLUME_NAME:-antiplagitarism_redis-data}
   minio-data:
+    name: ${MINIO_VOLUME_NAME:-antiplagitarism_minio-data}

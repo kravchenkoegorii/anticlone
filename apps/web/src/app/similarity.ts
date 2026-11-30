@@ -20,3 +20,13 @@ export function riskForScore(score: number): RiskScale {
 export function formatPercent(score: number): string {
   return new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 0 }).format(score);
 }
+
+export function algorithmLabel(algorithm: string): string {
+  if (algorithm === 'AST_SUBTREE') return 'AST Node N-gram Jaccard';
+  if (algorithm === 'TREE_EDIT_DISTANCE') return 'AST Sequence Edit Distance';
+  return algorithm
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}

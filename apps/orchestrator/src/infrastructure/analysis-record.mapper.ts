@@ -1,5 +1,5 @@
-import type { AlgorithmJob, AnalysisRun } from '@antiplagiarism/database';
-import type { AlgorithmJobSnapshot, AnalysisRunSnapshot } from '@antiplagiarism/domain';
+import type { AlgorithmJob, AnalysisRun } from '@anticlone/database';
+import type { AlgorithmJobSnapshot, AnalysisRunSnapshot } from '@anticlone/domain';
 
 export function mapAnalysisRun(record: AnalysisRun): AnalysisRunSnapshot {
   return {

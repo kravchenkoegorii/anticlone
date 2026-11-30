@@ -2,16 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { api, type AnalysisRun, type Assignment } from './api.js';
+import { algorithmLabel } from './similarity.js';
 
 const terminal = new Set(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'CANCELED']);
-
-function algorithmName(algorithm: string): string {
-  return algorithm
-    .toLowerCase()
-    .split('_')
-    .map((word) => word[0]?.toUpperCase() + word.slice(1))
-    .join(' ');
-}
 
 function elapsedTime(startedAt: string | null, now: number): string | undefined {
   if (startedAt === null) return undefined;
@@ -32,6 +25,11 @@ export function AnalysisDialog({
   const [representation, setRepresentation] = useState('tokens');
   const [scope, setScope] = useState('project');
   const [candidateStrategy, setCandidateStrategy] = useState('all-pairs');
+  const [limits, setLimits] = useState({
+    lcsMaxTokens: '600',
+    gstMaxTokens: '1200',
+    treeEditMaxNodes: '500',
+  });
   const [run, setRun] = useState<AnalysisRun>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -95,13 +93,23 @@ export function AnalysisDialog({
   }, [onClose]);
 
   async function start() {
+    const budgets = Object.fromEntries(
+      Object.entries(limits).map(([key, value]) => [
+        key,
+        value.trim() === '' ? NaN : Number(value),
+      ]),
+    );
+    if (Object.values(budgets).some((value) => !Number.isSafeInteger(value) || value < 0)) {
+      setError('Enter a non-negative whole number for each algorithm limit.');
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
       setRun(
         await api<AnalysisRun>(`/assignments/${assignment.id}/analysis-runs`, {
           method: 'POST',
-          body: JSON.stringify({ representation, scope, candidateStrategy }),
+          body: JSON.stringify({ representation, scope, candidateStrategy, ...budgets }),
         }),
       );
     } catch (cause) {
@@ -186,6 +194,30 @@ export function AnalysisDialog({
                 <option value="function">Functions and methods</option>
               </select>
             </label>
+            <fieldset className="analysis-limits">
+              <legend>Algorithm limits</legend>
+              <small>
+                Positive limits compare a prefix of each input. Enter 0 for the full input.
+              </small>
+              {(
+                [
+                  ['lcsMaxTokens', 'LCS token limit'],
+                  ['gstMaxTokens', 'Greedy String Tiling token limit'],
+                  ['treeEditMaxNodes', 'AST sequence edit distance node limit'],
+                ] as const
+              ).map(([key, label]) => (
+                <label className="field" key={key}>
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={limits[key]}
+                    onChange={(event) => setLimits({ ...limits, [key]: event.target.value })}
+                  />
+                </label>
+              ))}
+            </fieldset>
             {error !== undefined && <div className="error">{error}</div>}
             <div className="modal-actions">
               <button className="secondary-button" onClick={onClose}>
@@ -248,8 +280,12 @@ export function AnalysisDialog({
                       {completed ? '✓' : failed ? '!' : running ? '•' : '✓'}
                     </span>
                     <div className="analysis-job-copy">
-                      <strong>{algorithmName(job.algorithm)}</strong>
-                      <small>{timing}</small>
+                      <strong>{algorithmLabel(job.algorithm)}</strong>
+                      <small>
+                        {timing}
+                        {(job.truncatedPairs ?? 0) > 0 &&
+                          ` · ${String(job.truncatedPairs)} pairs used prefixes`}
+                      </small>
                     </div>
                     <div className="analysis-job-progress">
                       <strong>{progress}%</strong>

@@ -4,7 +4,7 @@ import type { OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { service as healthService } from 'grpc-health-check';
 
-const analysisServiceName = 'antiplagiarism.analysis.v1.AnalysisService';
+const analysisServiceName = 'anticlone.analysis.v1.AnalysisService';
 
 interface HealthCheckRequest {
   service: string;

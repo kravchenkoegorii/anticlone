@@ -1,5 +1,5 @@
 {
-  "name": "@antiplagiarism/orchestrator",
+  "name": "@anticlone/orchestrator",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,9 +11,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@antiplagiarism/contracts": "workspace:*",
-    "@antiplagiarism/database": "workspace:*",
-    "@antiplagiarism/domain": "workspace:*",
+    "@anticlone/contracts": "workspace:*",
+    "@anticlone/database": "workspace:*",
+    "@anticlone/domain": "workspace:*",
     "@aws-sdk/client-s3": "3.1134.0",
     "@bufbuild/protobuf": "2.15.0",
     "@grpc/grpc-js": "1.14.4",

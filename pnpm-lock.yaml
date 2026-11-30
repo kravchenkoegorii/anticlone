@@ -210,7 +210,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@antiplagiarism/database':
+      '@anticlone/database':
         specifier: workspace:*
         version: link:../../packages/database
       '@aws-sdk/client-s3':
@@ -304,13 +304,13 @@ importers:
 
   apps/orchestrator:
     dependencies:
-      '@antiplagiarism/contracts':
+      '@anticlone/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@antiplagiarism/database':
+      '@anticlone/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@antiplagiarism/domain':
+      '@anticlone/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@aws-sdk/client-s3':

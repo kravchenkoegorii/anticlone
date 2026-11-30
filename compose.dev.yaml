@@ -2,7 +2,7 @@ services:
   web:
     build:
       target: development
-    command: pnpm --filter @antiplagiarism/web dev
+    command: pnpm --filter @anticlone/web dev
     volumes:
       - ./apps/web/src:/workspace/apps/web/src
       - ./apps/web/index.html:/workspace/apps/web/index.html:ro
@@ -15,7 +15,7 @@ services:
   api:
     build:
       target: development
-    command: pnpm --filter @antiplagiarism/api dev
+    command: pnpm --filter @anticlone/api dev
     environment:
       NODE_ENV: development
     volumes:
@@ -24,7 +24,7 @@ services:
   orchestrator:
     build:
       target: development
-    command: pnpm --filter @antiplagiarism/orchestrator dev
+    command: pnpm --filter @anticlone/orchestrator dev
     environment:
       NODE_ENV: development
     volumes:
