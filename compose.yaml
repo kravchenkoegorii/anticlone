@@ -1,0 +1,247 @@
+name: anticlone
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '127.0.0.1:5173:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      API_PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-antiplagiarism}:${POSTGRES_PASSWORD:-antiplagiarism}@postgres:5432/${POSTGRES_DB:-antiplagiarism}
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-antiplagiarism}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-antiplagiarism-secret}
+      S3_RAW_UPLOADS_BUCKET: ${S3_RAW_UPLOADS_BUCKET:-raw-uploads}
+      S3_SOURCE_BUNDLES_BUCKET: ${S3_SOURCE_BUNDLES_BUCKET:-source-bundles}
+      S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
+      S3_REPORTS_BUCKET: ${S3_REPORTS_BUCKET:-reports}
+      AUTH_ACCESS_SECRET: ${AUTH_ACCESS_SECRET:-local-access-secret-change-me-1234567890}
+      AUTH_REFRESH_PEPPER: ${AUTH_REFRESH_PEPPER:-local-refresh-pepper-change-me-123456789}
+      AUTH_ACCESS_TTL_SECONDS: ${AUTH_ACCESS_TTL_SECONDS:-900}
+      AUTH_REFRESH_TTL_SECONDS: ${AUTH_REFRESH_TTL_SECONDS:-2592000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      UPLOAD_PART_SIZE_BYTES: ${UPLOAD_PART_SIZE_BYTES:-8388608}
+      UPLOAD_MAX_ARCHIVE_BYTES: ${UPLOAD_MAX_ARCHIVE_BYTES:-4294967296}
+      UPLOAD_SESSION_TTL_SECONDS: ${UPLOAD_SESSION_TTL_SECONDS:-172800}
+      UPLOAD_URL_TTL_SECONDS: ${UPLOAD_URL_TTL_SECONDS:-1800}
+      UPLOAD_MAX_ACTIVE_PER_USER: ${UPLOAD_MAX_ACTIVE_PER_USER:-8}
+      INGEST_MAX_FILES: ${INGEST_MAX_FILES:-50000}
+      INGEST_MAX_UNCOMPRESSED_BYTES: ${INGEST_MAX_UNCOMPRESSED_BYTES:-17179869184}
+      INGEST_MAX_SOURCE_FILE_BYTES: ${INGEST_MAX_SOURCE_FILE_BYTES:-4194304}
+      INGEST_MAX_DEPTH: ${INGEST_MAX_DEPTH:-32}
+      INGEST_MAX_COMPRESSION_RATIO: ${INGEST_MAX_COMPRESSION_RATIO:-200}
+      SOURCE_BUNDLE_MAX_UNCOMPRESSED_BYTES: ${SOURCE_BUNDLE_MAX_UNCOMPRESSED_BYTES:-100663296}
+      ANALYSIS_QUEUE_NAME: ${ANALYSIS_QUEUE_NAME:-analysis}
+      ANALYSIS_RUNS_PER_HOUR: ${ANALYSIS_RUNS_PER_HOUR:-10}
+      ANALYSIS_CANDIDATE_BATCH_SIZE: ${ANALYSIS_CANDIDATE_BATCH_SIZE:-1000}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/v1/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: apps/orchestrator/Dockerfile
+    environment:
+      NODE_ENV: production
+      ORCHESTRATOR_PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-antiplagiarism}:${POSTGRES_PASSWORD:-antiplagiarism}@postgres:5432/${POSTGRES_DB:-antiplagiarism}
+      REDIS_URL: redis://redis:6379
+      ANALYZER_GRPC_URL: analyzer:50051
+      ANALYSIS_QUEUE_NAME: ${ANALYSIS_QUEUE_NAME:-analysis}
+      ANALYSIS_QUEUE_CONCURRENCY: ${ANALYSIS_QUEUE_CONCURRENCY:-2}
+      ANALYSIS_JOB_TIMEOUT_MS: ${ANALYSIS_JOB_TIMEOUT_MS:-300000}
+      ANALYSIS_CANDIDATE_BATCH_SIZE: ${ANALYSIS_CANDIDATE_BATCH_SIZE:-1000}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-antiplagiarism}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-antiplagiarism-secret}
+      S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
+    ports:
+      - '3001:3001'
+    cpus: ${ORCHESTRATOR_CPU_LIMIT:-1.0}
+    mem_limit: ${ORCHESTRATOR_MEMORY_LIMIT:-512m}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      analyzer:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  analyzer:
+    build:
+      context: apps/analyzer-go
+      dockerfile: Dockerfile
+    environment:
+      ANALYZER_GRPC_ADDRESS: :50051
+      ANALYZER_HEALTH_TARGET: 127.0.0.1:50051
+      ANALYZER_MAX_BUNDLE_BYTES: ${ANALYZER_MAX_BUNDLE_BYTES:-100663296}
+      ANALYZER_MAX_PARALLELISM: ${ANALYZER_MAX_PARALLELISM:-4}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-antiplagiarism}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-antiplagiarism-secret}
+      S3_SOURCE_BUNDLES_BUCKET: ${S3_SOURCE_BUNDLES_BUCKET:-source-bundles}
+      S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
+    ports:
+      - '50051:50051'
+    cpus: ${ANALYZER_CPU_LIMIT:-2.0}
+    mem_limit: ${ANALYZER_MEMORY_LIMIT:-1g}
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/analyzer', 'healthcheck']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrations
+    command: ['sh', '-c', 'pnpm migrate:deploy && node prisma/seed.mjs']
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-antiplagiarism}:${POSTGRES_PASSWORD:-antiplagiarism}@postgres:5432/${POSTGRES_DB:-antiplagiarism}
+      SEED_LOCAL_DEMO: 'true'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  postgres:
+    image: postgres:18.2-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-antiplagiarism}
+      POSTGRES_USER: ${POSTGRES_USER:-antiplagiarism}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-antiplagiarism}
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:8.6.0-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - redis-data:/data
+
+  minio:
+    # Public ECR mirror of the original release, which includes the mc client.
+    image: &minio-image public.ecr.aws/y9w4h2u9/minio:RELEASE.2025-09-07T16-13-09Z@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-antiplagiarism}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-antiplagiarism-secret}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${S3_CORS_ALLOWED_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - minio-data:/data
+
+  minio-init:
+    image: *minio-image
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        mc alias set local http://minio:9000
+        "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
+        mc mb --ignore-existing local/$${S3_RAW_UPLOADS_BUCKET} &&
+        mc mb --ignore-existing local/$${S3_SOURCE_BUNDLES_BUCKET} &&
+        mc mb --ignore-existing local/$${S3_ANALYSIS_ARTIFACTS_BUCKET} &&
+        mc mb --ignore-existing local/$${S3_REPORTS_BUCKET}
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-antiplagiarism}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-antiplagiarism-secret}
+      S3_RAW_UPLOADS_BUCKET: ${S3_RAW_UPLOADS_BUCKET:-raw-uploads}
+      S3_SOURCE_BUNDLES_BUCKET: ${S3_SOURCE_BUNDLES_BUCKET:-source-bundles}
+      S3_ANALYSIS_ARTIFACTS_BUCKET: ${S3_ANALYSIS_ARTIFACTS_BUCKET:-analysis-artifacts}
+      S3_REPORTS_BUCKET: ${S3_REPORTS_BUCKET:-reports}
+
+volumes:
+  # Keep existing data volumes when changing the Compose project name.
+  postgres-data:
+    name: ${POSTGRES_VOLUME_NAME:-antiplagitarism_postgres-data}
+  redis-data:
+    name: ${REDIS_VOLUME_NAME:-antiplagitarism_redis-data}
+  minio-data:
+    name: ${MINIO_VOLUME_NAME:-antiplagitarism_minio-data}

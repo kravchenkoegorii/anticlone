@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+node_modules
+**/node_modules
+**/dist
+**/coverage
+packages/database/src/generated
+.env
+*.log
+artifacts
+tmp
+uploads

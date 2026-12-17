@@ -1,0 +1,28 @@
+{
+  "name": "@anticlone/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@tanstack/react-query": "5.103.1",
+    "@tanstack/react-virtual": "^3.14.13",
+    "monaco-editor": "^0.56.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "8.5.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "vite": "8.3.0",
+    "vitest": "5.0.1"
+  }
+}

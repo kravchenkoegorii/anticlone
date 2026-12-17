@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "pilot-v1",
+  "datasetVersion": "synthetic-corpus-v1",
+  "split": "validation",
+  "algorithms": ["EXACT_HASH", "WINNOWING", "GREEDY_STRING_TILING", "AST_SUBTREE"],
+  "candidateStrategies": ["all-pairs", "inverted-fingerprints", "minhash-lsh"],
+  "parameters": {
+    "representation": "tokens",
+    "threshold": 0.7,
+    "repetitions": 3
+  },
+  "calibration": true,
+  "seed": 2027
+}

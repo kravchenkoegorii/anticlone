@@ -1,0 +1,11 @@
+ALTER TYPE "IngestionStatus" ADD VALUE IF NOT EXISTS 'READY_FOR_REVIEW';
+ALTER TYPE "IngestionStatus" ADD VALUE IF NOT EXISTS 'CONFIRMED';
+ALTER TYPE "IngestionStatus" ADD VALUE IF NOT EXISTS 'READY_FOR_ANALYSIS';
+
+ALTER TABLE "IngestionManifest"
+  ADD COLUMN "rulesVersion" TEXT NOT NULL DEFAULT 'legacy',
+  ADD COLUMN "structureMode" TEXT,
+  ADD COLUMN "preview" JSONB,
+  ADD COLUMN "sourceBundleBytes" BIGINT NOT NULL DEFAULT 0,
+  ADD COLUMN "starterTemplateKey" TEXT,
+  ADD COLUMN "confirmedAt" TIMESTAMP(3);

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "datasetVersion": "synthetic-corpus-v1",
+  "license": "CC0-1.0",
+  "description": "Entirely synthetic source-code similarity corpus. No student submissions are included.",
+  "splits": {
+    "train": ["ts-search", "python-csv"],
+    "validation": ["java-ledger"],
+    "test": ["go-worker"]
+  },
+  "assignments": [
+    {
+      "id": "ts-search",
+      "language": "typescript",
+      "prompt": "Implement a bounded case-insensitive search over in-memory documents.",
+      "starterTemplate": "common/typescript/search-contract.ts",
+      "bases": ["ts-search-a", "ts-search-b"],
+      "hardNegativePairs": [["ts-search-a", "ts-search-b"]]
+    },
+    {
+      "id": "python-csv",
+      "language": "python",
+      "prompt": "Parse a small CSV ledger and calculate category totals.",
+      "starterTemplate": "common/python/ledger_contract.py",
+      "bases": ["python-csv-a", "python-csv-b"],
+      "hardNegativePairs": [["python-csv-a", "python-csv-b"]]
+    },
+    {
+      "id": "java-ledger",
+      "language": "java",
+      "prompt": "Provide an immutable ledger service with validated transfers.",
+      "starterTemplate": "common/java/LedgerPort.java",
+      "bases": ["java-ledger-a", "java-ledger-b"],
+      "hardNegativePairs": [["java-ledger-a", "java-ledger-b"]]
+    },
+    {
+      "id": "go-worker",
+      "language": "go",
+      "prompt": "Process text jobs concurrently and return deterministic word counts.",
+      "starterTemplate": "common/go/worker_contract.go",
+      "bases": ["go-worker-a", "go-worker-b"],
+      "hardNegativePairs": [["go-worker-a", "go-worker-b"]]
+    }
+  ],
+  "mutationFamilies": [
+    "format-comments",
+    "blind-rename",
+    "consistent-rename",
+    "literal-change",
+    "dead-code",
+    "partial-copy"
+  ],
+  "seeds": [17, 101, 2027]
+}

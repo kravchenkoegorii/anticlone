@@ -1,0 +1,43 @@
+services:
+  web:
+    build:
+      target: development
+    command: pnpm --filter @anticlone/web dev
+    volumes:
+      - ./apps/web/src:/workspace/apps/web/src
+      - ./apps/web/index.html:/workspace/apps/web/index.html:ro
+      - ./apps/web/vite.config.ts:/workspace/apps/web/vite.config.ts:ro
+    ports: !override
+      - '127.0.0.1:${WEB_PORT:-5173}:5173'
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:5173']
+
+  api:
+    build:
+      target: development
+    command: pnpm --filter @anticlone/api dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./apps/api/src:/workspace/apps/api/src
+
+  orchestrator:
+    build:
+      target: development
+    command: pnpm --filter @anticlone/orchestrator dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./apps/orchestrator/src:/workspace/apps/orchestrator/src
+
+  analyzer:
+    build:
+      target: development
+    cpus: 1.0
+    mem_limit: 512m
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/analyzer', 'healthcheck']
+    develop:
+      watch:
+        - action: rebuild
+          path: ./apps/analyzer-go
